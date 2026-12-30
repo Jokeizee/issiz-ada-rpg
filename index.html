@@ -1,0 +1,1907 @@
+<!DOCTYPE html>
+<html lang="tr" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Issız Ada Kronikleri — Dinamik Hayatta Kalma RPG</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons CDN -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Google Fonts: Inter & Cinzel -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        serif: ['Cinzel', 'serif'],
+                    },
+                    colors: {
+                        abyss: '#090d11',
+                        panel: '#111820',
+                        card: '#18222d',
+                        borderDark: '#263445',
+                        ember: '#d97706',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        html, body {
+            height: 100%;
+            margin: 0;
+            background-color: #090d11;
+            color: #e2e8f0;
+            font-family: 'Inter', sans-serif;
+            overflow: hidden;
+        }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #090d11; }
+        ::-webkit-scrollbar-thumb { background: #263445; border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: #3b4f68; }
+
+        /* Nadirlik Çerçeve Parlamaları */
+        .rarity-siradan { border-color: #475569; }
+        .rarity-yaygin { border-color: #10b981; box-shadow: 0 0 8px rgba(16, 185, 129, 0.25); }
+        .rarity-nadir { border-color: #3b82f6; box-shadow: 0 0 10px rgba(59, 130, 246, 0.35); }
+        .rarity-destansi { border-color: #a855f7; box-shadow: 0 0 12px rgba(168, 85, 247, 0.45); }
+        .rarity-efsanevi { border-color: #f97316; box-shadow: 0 0 14px rgba(249, 115, 22, 0.6); }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade { animation: fadeIn 0.28s ease-out forwards; }
+
+        @keyframes toastSlide {
+            0% { opacity: 0; transform: translateY(-10px); }
+            12% { opacity: 1; transform: translateY(0); }
+            88% { opacity: 1; transform: translateY(0); }
+            100% { opacity: 0; transform: translateY(-10px); }
+        }
+        .animate-toast { animation: toastSlide 3.2s ease-out forwards; }
+    </style>
+</head>
+<body class="h-screen w-screen flex flex-col bg-abyss text-slate-200 overflow-hidden select-none sm:select-auto">
+
+    <!-- ========================================================= -->
+    <!-- ÜST DURUM ÇUBUĞU (TOP STATUS BAR)                         -->
+    <!-- ========================================================= -->
+    <header class="shrink-0 bg-panel/95 backdrop-blur border-b border-borderDark px-3 py-2 z-30 shadow-lg">
+        <div class="max-w-7xl mx-auto flex flex-col gap-2">
+            <!-- Üst Satır: Başlık, Hava Durumu, Üs Güvenliği, Bulut & Ayarlar -->
+            <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0">
+                    <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-amber-600 to-teal-900 border border-amber-500/40 flex items-center justify-center shrink-0">
+                        <i data-lucide="compass" class="w-4 h-4 text-amber-200"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <h1 class="font-serif text-sm sm:text-base font-bold text-amber-400 truncate leading-tight">Issız Ada Kronikleri</h1>
+                        <div class="flex items-center gap-2 text-[11px] text-slate-400">
+                            <span id="top-location" class="truncate text-teal-300 font-medium">Üs Kampı (Kıyı)</span>
+                            <span>•</span>
+                            <span id="top-weather" class="inline-flex items-center gap-1 text-sky-300">Güneşli</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <!-- Üs Güvenliği Uyarı Rozeti -->
+                    <div id="base-security-badge" class="px-2 py-1 rounded-lg text-[11px] font-semibold border flex items-center gap-1 cursor-pointer" title="Üs Güvenlik Seviyesi vs Karakter Seviyesi">
+                        <i data-lucide="shield" class="w-3.5 h-3.5"></i>
+                        <span id="base-security-text">Üs Sv.1</span>
+                    </div>
+
+                    <!-- Bulut Senkronizasyon Butonu -->
+                    <button id="btn-cloud-sync" title="Bulut ile Eşitle" class="p-1.5 sm:px-2.5 sm:py-1.5 rounded-lg bg-card hover:bg-slate-700 border border-borderDark text-sky-400 text-xs font-medium flex items-center gap-1 transition">
+                        <i data-lucide="cloud" class="w-4 h-4"></i>
+                        <span class="hidden md:inline" id="cloud-sync-label">Bulut</span>
+                    </button>
+
+                    <!-- Ayarlar Butonu -->
+                    <button id="btn-open-settings" title="Ayarlar & API Anahtarı" class="p-1.5 sm:px-2.5 sm:py-1.5 rounded-lg bg-card hover:bg-slate-700 border border-borderDark text-amber-400 text-xs font-medium flex items-center gap-1 transition">
+                        <i data-lucide="settings" class="w-4 h-4"></i>
+                        <span class="hidden md:inline">Ayarlar</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Alt Satır: Stat Barları (Seviye, Can, Enerji, Açlık, Susuzluk, Altın) -->
+            <div class="grid grid-cols-3 sm:grid-cols-6 gap-1.5 text-[11px]">
+                <!-- Seviye & XP -->
+                <div class="bg-card/80 border border-borderDark rounded-lg px-2 py-1 flex flex-col justify-center">
+                    <div class="flex justify-between font-semibold text-purple-300">
+                        <span>Sv.<span id="stat-lvl">1</span></span>
+                        <span id="stat-xp-text" class="text-[10px] text-slate-400">0/100</span>
+                    </div>
+                    <div class="w-full h-1 bg-abyss rounded-full mt-1 overflow-hidden">
+                        <div id="bar-xp" class="h-full bg-purple-500 transition-all duration-300" style="width:0%"></div>
+                    </div>
+                </div>
+                <!-- Can (HP) -->
+                <div class="bg-card/80 border border-borderDark rounded-lg px-2 py-1 flex flex-col justify-center">
+                    <div class="flex justify-between font-semibold text-red-400">
+                        <span class="flex items-center gap-1"><i data-lucide="heart" class="w-3 h-3"></i>Can</span>
+                        <span id="stat-hp">100/100</span>
+                    </div>
+                    <div class="w-full h-1 bg-abyss rounded-full mt-1 overflow-hidden">
+                        <div id="bar-hp" class="h-full bg-red-500 transition-all duration-300" style="width:100%"></div>
+                    </div>
+                </div>
+                <!-- Enerji -->
+                <div class="bg-card/80 border border-borderDark rounded-lg px-2 py-1 flex flex-col justify-center">
+                    <div class="flex justify-between font-semibold text-sky-400">
+                        <span class="flex items-center gap-1"><i data-lucide="zap" class="w-3 h-3"></i>Enerji</span>
+                        <span id="stat-energy">100/100</span>
+                    </div>
+                    <div class="w-full h-1 bg-abyss rounded-full mt-1 overflow-hidden">
+                        <div id="bar-energy" class="h-full bg-sky-500 transition-all duration-300" style="width:100%"></div>
+                    </div>
+                </div>
+                <!-- Açlık -->
+                <div class="bg-card/80 border border-borderDark rounded-lg px-2 py-1 flex flex-col justify-center">
+                    <div class="flex justify-between font-semibold text-amber-400">
+                        <span class="flex items-center gap-1"><i data-lucide="drumstick" class="w-3 h-3"></i>Açlık</span>
+                        <span id="stat-hunger">100%</span>
+                    </div>
+                    <div class="w-full h-1 bg-abyss rounded-full mt-1 overflow-hidden">
+                        <div id="bar-hunger" class="h-full bg-amber-500 transition-all duration-300" style="width:100%"></div>
+                    </div>
+                </div>
+                <!-- Susuzluk -->
+                <div class="bg-card/80 border border-borderDark rounded-lg px-2 py-1 flex flex-col justify-center">
+                    <div class="flex justify-between font-semibold text-cyan-400">
+                        <span class="flex items-center gap-1"><i data-lucide="droplet" class="w-3 h-3"></i>Su</span>
+                        <span id="stat-thirst">100%</span>
+                    </div>
+                    <div class="w-full h-1 bg-abyss rounded-full mt-1 overflow-hidden">
+                        <div id="bar-thirst" class="h-full bg-cyan-500 transition-all duration-300" style="width:100%"></div>
+                    </div>
+                </div>
+                <!-- Altın / Değer -->
+                <div class="bg-card/80 border border-amber-500/30 rounded-lg px-2 py-1 flex items-center justify-between">
+                    <span class="flex items-center gap-1 font-semibold text-amber-300"><i data-lucide="coins" class="w-3.5 h-3.5"></i>Altın</span>
+                    <span id="stat-gold" class="font-bold text-amber-200">0</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- ========================================================= -->
+    <!-- ANA SEKME MENÜSÜ (5 SEKMELİ NAVİGASYON)                   -->
+    <!-- ========================================================= -->
+    <nav class="shrink-0 bg-panel border-b border-borderDark px-2 z-20">
+        <div class="max-w-7xl mx-auto flex overflow-x-auto no-scrollbar">
+            <button data-tab="macera" class="nav-tab flex-1 min-w-[72px] py-2.5 px-2 text-xs font-semibold border-b-2 border-amber-500 text-amber-400 flex items-center justify-center gap-1.5 transition">
+                <i data-lucide="book-open" class="w-4 h-4"></i><span>Macera</span>
+            </button>
+            <button data-tab="envanter" class="nav-tab flex-1 min-w-[72px] py-2.5 px-2 text-xs font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 flex items-center justify-center gap-1.5 transition">
+                <i data-lucide="backpack" class="w-4 h-4"></i><span>Envanter</span>
+            </button>
+            <button data-tab="uretim" class="nav-tab flex-1 min-w-[72px] py-2.5 px-2 text-xs font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 flex items-center justify-center gap-1.5 transition">
+                <i data-lucide="hammer" class="w-4 h-4"></i><span>Üretim</span>
+            </button>
+            <button data-tab="harita" class="nav-tab flex-1 min-w-[72px] py-2.5 px-2 text-xs font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 flex items-center justify-center gap-1.5 transition">
+                <i data-lucide="map" class="w-4 h-4"></i><span>Harita</span>
+            </button>
+            <button data-tab="meslekler" class="nav-tab flex-1 min-w-[72px] py-2.5 px-2 text-xs font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 flex items-center justify-center gap-1.5 transition">
+                <i data-lucide="award" class="w-4 h-4"></i><span>Meslek & Codex</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- ========================================================= -->
+    <!-- ANA İÇERİK ALANI                                          -->
+    <!-- ========================================================= -->
+    <main class="flex-1 min-h-0 max-w-7xl w-full mx-auto p-2 sm:p-4 overflow-hidden flex flex-col">
+
+        <!-- API ANAHTARI UYARI BANDI -->
+        <div id="api-warning-banner" class="hidden shrink-0 mb-2 px-3 py-2 rounded-xl bg-amber-950/70 border border-amber-600/60 flex items-center justify-between gap-2 text-xs text-amber-200">
+            <div class="flex items-center gap-2">
+                <i data-lucide="key-round" class="w-4 h-4 text-amber-400 shrink-0"></i>
+                <span>Oyun Yöneticisi'ni etkinleştirmek için <strong>Ayarlar</strong> menüsünden kendi Gemini API anahtarını girmelisin.</span>
+            </div>
+            <button onclick="openSettingsModal()" class="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-semibold shrink-0">Ayarları Aç</button>
+        </div>
+
+        <!-- ===================================================== -->
+        <!-- SEKME 1: MACERA (HİKAYE, AKTİF/PASİF ZAMANLAYICI)     -->
+        <!-- ===================================================== -->
+        <section id="tab-macera" class="tab-panel flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3 overflow-hidden">
+            <!-- Sol: Hikaye ve Aksiyon -->
+            <div class="lg:col-span-8 flex flex-col bg-panel border border-borderDark rounded-xl overflow-hidden min-h-0">
+                <!-- Aktif Meşguliyet Çubuğu (1 Slot) -->
+                <div id="active-task-bar" class="hidden shrink-0 px-4 py-2.5 bg-amber-950/40 border-b border-amber-700/50 flex flex-col gap-1.5">
+                    <div class="flex items-center justify-between text-xs">
+                        <span class="font-semibold text-amber-300 flex items-center gap-1.5">
+                            <i data-lucide="hourglass" class="w-3.5 h-3.5 animate-pulse"></i>
+                            <span id="active-task-title">İşlem sürüyor...</span>
+                        </span>
+                        <span id="active-task-timer" class="font-mono font-bold text-amber-200">00:00</span>
+                    </div>
+                    <div class="w-full h-1.5 bg-abyss rounded-full overflow-hidden">
+                        <div id="active-task-progress" class="h-full bg-amber-500 transition-all duration-500" style="width:0%"></div>
+                    </div>
+                </div>
+
+                <!-- Hikaye Günlüğü -->
+                <div id="story-log" class="flex-1 overflow-y-auto p-3 sm:p-5 space-y-4 scroll-smooth"></div>
+
+                <!-- Yapay Zeka Yükleniyor -->
+                <div id="ai-loading" class="hidden shrink-0 px-4 py-2.5 bg-card border-t border-borderDark flex items-center gap-2.5 text-xs text-amber-300">
+                    <i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i>
+                    <span>Ada kaderini şekillendiriyor...</span>
+                </div>
+
+                <!-- Alt Aksiyon Alanı -->
+                <div class="shrink-0 bg-card/85 border-t border-borderDark p-3 space-y-2.5">
+                    <!-- Dinamik Hızlı Aksiyonlar -->
+                    <div id="quick-actions" class="flex flex-wrap gap-1.5"></div>
+
+                    <!-- Serbest Metin Girişi -->
+                    <form id="action-form" class="flex gap-2">
+                        <input
+                            type="text"
+                            id="action-input"
+                            placeholder="Ne yapmak istiyorsun? (Örn: Sahildeki enkazı incele, odunu yontup yem yap...)"
+                            autocomplete="off"
+                            class="flex-1 bg-abyss border border-borderDark focus:border-amber-500 rounded-xl px-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-500 outline-none transition"
+                        >
+                        <button type="submit" id="btn-send-action" class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-600 to-amber-700 hover:from-amber-500 hover:to-amber-600 text-white text-sm font-semibold flex items-center gap-1.5 shrink-0 disabled:opacity-50 transition">
+                            <span>Gönder</span>
+                            <i data-lucide="send" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Sağ: Arka Plan İşleri (Pasif Kuyruk) & Dinamik Göstergeler -->
+            <div class="hidden lg:flex lg:col-span-4 flex-col gap-3 min-h-0 overflow-y-auto">
+                <!-- Pasif İşler (Ekin, Pişirme, Tuzak) -->
+                <div class="bg-panel border border-borderDark rounded-xl p-3.5 flex flex-col gap-2">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-teal-400 flex items-center gap-1.5">
+                            <i data-lucide="clock" class="w-4 h-4"></i> Arka Plan İşleri
+                        </h3>
+                        <span id="passive-count" class="text-[11px] text-slate-400">0 aktif</span>
+                    </div>
+                    <div id="passive-tasks-list" class="space-y-2 text-xs"></div>
+                </div>
+
+                <!-- Dinamik Dünya & Karakter Göstergeleri (AI tarafından genişletilebilir) -->
+                <div class="bg-panel border border-borderDark rounded-xl p-3.5 flex flex-col gap-2">
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
+                        <i data-lucide="sparkles" class="w-4 h-4"></i> Ada Durumu & Göstergeler
+                    </h3>
+                    <div id="dynamic-trackers-list" class="space-y-2 text-xs"></div>
+                </div>
+
+                <!-- Hızlı Temel Eylemler (Süre Bazlı) -->
+                <div class="bg-panel border border-borderDark rounded-xl p-3.5 flex flex-col gap-2">
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
+                        <i data-lucide="axe" class="w-4 h-4"></i> Temel Hayatta Kalma İşleri
+                    </h3>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button onclick="startBasicGather('odunculuk')" class="p-2 rounded-lg bg-card hover:bg-slate-700 border border-borderDark text-xs font-medium text-left flex items-center gap-2 transition">
+                            <i data-lucide="trees" class="w-4 h-4 text-emerald-400 shrink-0"></i><span>Odun Topla</span>
+                        </button>
+                        <button onclick="startBasicGather('balikcilik')" class="p-2 rounded-lg bg-card hover:bg-slate-700 border border-borderDark text-xs font-medium text-left flex items-center gap-2 transition">
+                            <i data-lucide="fish" class="w-4 h-4 text-sky-400 shrink-0"></i><span>Balık Tut</span>
+                        </button>
+                        <button onclick="startBasicGather('tarim')" class="p-2 rounded-lg bg-card hover:bg-slate-700 border border-borderDark text-xs font-medium text-left flex items-center gap-2 transition">
+                            <i data-lucide="sprout" class="w-4 h-4 text-lime-400 shrink-0"></i><span>Ekin Ek (Pasif)</span>
+                        </button>
+                        <button onclick="restAtCamp()" class="p-2 rounded-lg bg-card hover:bg-slate-700 border border-borderDark text-xs font-medium text-left flex items-center gap-2 transition">
+                            <i data-lucide="tent" class="w-4 h-4 text-amber-400 shrink-0"></i><span>Dinlen</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===================================================== -->
+        <!-- SEKME 2: ENVANTER & DEPO                              -->
+        <!-- ===================================================== -->
+        <section id="tab-envanter" class="tab-panel hidden flex-1 min-h-0 flex-col gap-3 overflow-y-auto pb-4">
+            <!-- Kuşanılan Ekipmanlar (4 Slot) -->
+            <div class="bg-panel border border-borderDark rounded-xl p-3.5">
+                <div class="flex items-center justify-between mb-2.5">
+                    <h2 class="text-xs font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
+                        <i data-lucide="shield-check" class="w-4 h-4"></i> Kuşanılan Ekipmanlar
+                    </h2>
+                    <button onclick="repairAllEquipped()" class="px-2.5 py-1 rounded-lg bg-card hover:bg-slate-700 border border-borderDark text-[11px] text-amber-300 font-medium transition">
+                        Tamir Et (Altın)
+                    </button>
+                </div>
+                <div id="equipped-slots" class="grid grid-cols-2 lg:grid-cols-4 gap-2.5"></div>
+            </div>
+
+            <!-- Üstümdekiler vs Üs Sandığı -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-3 flex-1 min-h-0">
+                <!-- Üstümdekiler (Çanta) -->
+                <div class="bg-panel border border-borderDark rounded-xl p-3.5 flex flex-col gap-2">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-200 flex items-center gap-1.5">
+                            <i data-lucide="backpack" class="w-4 h-4 text-amber-400"></i>
+                            Üstümdekiler (<span id="bag-count">0</span>/<span id="bag-cap">12</span>)
+                        </h3>
+                        <span class="text-[11px] text-red-400/90">Bayılırsan düşer!</span>
+                    </div>
+                    <div id="backpack-list" class="space-y-2 overflow-y-auto max-h-[420px] pr-1"></div>
+                </div>
+
+                <!-- Üs Sandığı (Güvenli Depo) -->
+                <div class="bg-panel border border-borderDark rounded-xl p-3.5 flex flex-col gap-2">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-200 flex items-center gap-1.5">
+                            <i data-lucide="archive" class="w-4 h-4 text-teal-400"></i>
+                            Üs Sandığı (<span id="storage-count">0</span>/<span id="storage-cap">30</span>)
+                        </h3>
+                        <button onclick="upgradeStorage()" class="px-2 py-1 rounded-lg bg-card hover:bg-slate-700 border border-borderDark text-[11px] text-teal-300 font-medium transition">
+                            +10 Kapasite (<span id="storage-upgrade-cost">50</span> Altın)
+                        </button>
+                    </div>
+                    <div id="storage-list" class="space-y-2 overflow-y-auto max-h-[420px] pr-1"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===================================================== -->
+        <!-- SEKME 3: ÜRETİM & SERBEST İCAT                        -->
+        <!-- ===================================================== -->
+        <section id="tab-uretim" class="tab-panel hidden flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3 overflow-y-auto pb-4">
+            <!-- Sol: Dinamik Tarif Listesi -->
+            <div class="lg:col-span-7 bg-panel border border-borderDark rounded-xl p-3.5 flex flex-col gap-3">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-xs font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
+                        <i data-lucide="hammer" class="w-4 h-4"></i> Bilinen Üretim Tarifleri
+                    </h2>
+                    <span class="text-[11px] text-slate-400">Meslek seviyesi süreyi kısaltır</span>
+                </div>
+                <div id="recipes-list" class="space-y-2.5"></div>
+            </div>
+
+            <!-- Sağ: Serbest İcat / Deney & Üs Geliştirme -->
+            <div class="lg:col-span-5 flex flex-col gap-3">
+                <div class="bg-panel border border-amber-500/30 rounded-xl p-3.5 space-y-2.5">
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
+                        <i data-lucide="lightbulb" class="w-4 h-4"></i> Serbest İcat / Deney
+                    </h3>
+                    <p class="text-xs text-slate-400 leading-relaxed">
+                        Listede olmayan bir şey mi yapmak istiyorsun? Elindeki malzemelerle ne denemek istediğini yaz; mantıklıysa yeni taslak açılır veya doğrudan üretmeyi denersin.
+                    </p>
+                    <textarea id="free-craft-input" rows="3" placeholder="Örn: Bıçağımla tahta parçasını yontup sahte balık yemi yapmak istiyorum..." class="w-full bg-abyss border border-borderDark focus:border-amber-500 rounded-xl p-2.5 text-xs text-slate-100 outline-none"></textarea>
+                    <button onclick="attemptFreeCraft()" class="w-full py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold transition">
+                        İcat / Üretim Dene
+                    </button>
+                </div>
+
+                <!-- Üs Güvenliği Geliştirme (Money & Resource Sink) -->
+                <div class="bg-panel border border-borderDark rounded-xl p-3.5 space-y-2">
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-teal-400 flex items-center gap-1.5">
+                        <i data-lucide="shield-alert" class="w-4 h-4"></i> Üs Tahkimatı (Barikat & Tuzak)
+                    </h3>
+                    <p class="text-xs text-slate-400">
+                        Karakter seviyen yükseldikçe adadaki tehlikeler artar. Üssünü güvende tutmak için tahkimatı geliştir.
+                    </p>
+                    <div class="flex items-center justify-between text-xs bg-card p-2.5 rounded-lg border border-borderDark">
+                        <span>Mevcut Üs Güvenliği: <strong id="craft-base-sec" class="text-teal-300">Sv.1</strong></span>
+                        <button onclick="upgradeBaseSecurity()" class="px-3 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-600 text-white font-semibold text-xs transition">
+                            Geliştir (<span id="base-sec-cost">40</span> Altın + Odun)
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===================================================== -->
+        <!-- SEKME 4: HARİTA & KEŞİF                               -->
+        <!-- ===================================================== -->
+        <section id="tab-harita" class="tab-panel hidden flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3 overflow-y-auto pb-4">
+            <!-- Sol: Düğüm Tabanlı SVG Harita -->
+            <div class="lg:col-span-7 bg-panel border border-borderDark rounded-xl p-3.5 flex flex-col gap-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h2 class="text-xs font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
+                        <i data-lucide="map" class="w-4 h-4"></i> Ada Keşif Haritası
+                    </h2>
+                    <button onclick="startRandomExpedition()" class="px-3 py-1.5 rounded-lg bg-gradient-to-r from-emerald-700 to-teal-700 hover:from-emerald-600 hover:to-teal-600 text-white text-xs font-semibold flex items-center gap-1.5 transition">
+                        <i data-lucide="compass" class="w-3.5 h-3.5"></i> Rastgele Keşfe Çık (10-60 dk)
+                    </button>
+                </div>
+
+                <!-- SVG Düğüm Haritası -->
+                <div class="relative w-full h-64 sm:h-80 bg-abyss rounded-xl border border-borderDark overflow-hidden">
+                    <svg id="island-map-svg" viewBox="0 0 600 340" class="w-full h-full"></svg>
+                </div>
+
+                <!-- Keşfedilen Konumlar Listesi -->
+                <div id="locations-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+            </div>
+
+            <!-- Sağ: Keşif Günlüğü -->
+            <div class="lg:col-span-5 bg-panel border border-borderDark rounded-xl p-3.5 flex flex-col gap-2.5">
+                <h3 class="text-xs font-bold uppercase tracking-wider text-sky-400 flex items-center gap-1.5">
+                    <i data-lucide="scroll-text" class="w-4 h-4"></i> Keşif Günlüğü
+                </h3>
+                <div id="expedition-log-list" class="space-y-2 overflow-y-auto max-h-[460px] pr-1 text-xs"></div>
+            </div>
+        </section>
+
+        <!-- ===================================================== -->
+        <!-- SEKME 5: MESLEKLER & CODEX                            -->
+        <!-- ===================================================== -->
+        <section id="tab-meslekler" class="tab-panel hidden flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3 overflow-y-auto pb-4">
+            <!-- Sol: Meslekler ve Yetenekler -->
+            <div class="lg:col-span-6 bg-panel border border-borderDark rounded-xl p-3.5 flex flex-col gap-2.5">
+                <h2 class="text-xs font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
+                    <i data-lucide="award" class="w-4 h-4"></i> Meslekler & Uzmanlıklar
+                </h2>
+                <div id="professions-list" class="space-y-2.5"></div>
+            </div>
+
+            <!-- Sağ: Codex (Bilgi Defteri) -->
+            <div class="lg:col-span-6 bg-panel border border-borderDark rounded-xl p-3.5 flex flex-col gap-2.5">
+                <h2 class="text-xs font-bold uppercase tracking-wider text-teal-400 flex items-center gap-1.5">
+                    <i data-lucide="book-marked" class="w-4 h-4"></i> Codex (Bilgi Defteri)
+                </h2>
+                <p class="text-[11px] text-slate-400">Deneyimleyerek öğrendiğin bitkiler, yaratıklar, gizemler ve ipuçları buraya otomatik işlenir.</p>
+                <div id="codex-list" class="space-y-2 overflow-y-auto max-h-[460px] pr-1"></div>
+            </div>
+        </section>
+    </main>
+
+    <!-- ========================================================= -->
+    <!-- TOAST BİLDİRİM ALANI                                      -->
+    <!-- ========================================================= -->
+    <div id="toast-container" class="fixed top-16 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- ========================================================= -->
+    <!-- MODAL: AYARLAR (API, BULUT KAYIT, NTFY, YEDEKLEME)        -->
+    <!-- ========================================================= -->
+    <div id="modal-settings" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3">
+        <div class="bg-panel border border-borderDark rounded-2xl max-w-lg w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
+            <div class="px-4 py-3 bg-card border-b border-borderDark flex items-center justify-between">
+                <h3 class="font-serif font-bold text-amber-400 text-sm flex items-center gap-2">
+                    <i data-lucide="settings" class="w-4 h-4"></i> Ayarlar & Güvenli Bağlantılar
+                </h3>
+                <button onclick="closeSettingsModal()" class="text-slate-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <div class="p-4 overflow-y-auto space-y-4 text-xs">
+                <div class="p-2.5 rounded-lg bg-emerald-950/50 border border-emerald-700/50 text-emerald-200">
+                    <i data-lucide="lock" class="w-3.5 h-3.5 inline mr-1"></i>
+                    Tüm anahtarlar <strong>sadece bu cihazın tarayıcısında</strong> saklanır; kodun içine yazılmaz.
+                </div>
+
+                <!-- Gemini API -->
+                <div class="space-y-1.5">
+                    <label class="font-semibold text-slate-200 block">Gemini API Anahtarı (Zorunlu)</label>
+                    <input type="password" id="set-api-key" placeholder="AIzaSy..." class="w-full bg-abyss border border-borderDark rounded-lg px-3 py-2 text-slate-100 outline-none focus:border-amber-500">
+                    <label class="font-semibold text-slate-400 block pt-1">Model Adı</label>
+                    <input type="text" id="set-model" value="gemini-3-flash-preview" class="w-full bg-abyss border border-borderDark rounded-lg px-3 py-1.5 text-slate-200 outline-none focus:border-amber-500">
+                </div>
+
+                <!-- Firebase Bulut Senkronizasyon -->
+                <div class="space-y-1.5 pt-2 border-t border-borderDark">
+                    <label class="font-semibold text-sky-300 block">Firebase Realtime DB URL (Opsiyonel - Oto Senk)</label>
+                    <input type="text" id="set-fb-url" placeholder="https://proje-adin-default-rtdb.europe-west1.firebasedatabase.app" class="w-full bg-abyss border border-borderDark rounded-lg px-3 py-2 text-slate-100 outline-none focus:border-sky-500">
+                    <label class="font-semibold text-slate-400 block pt-1">Kayıt Slotu Kimliği (Gizli Bir İsim Yaz)</label>
+                    <input type="text" id="set-fb-slot" placeholder="orn: ada_kayit_9821" class="w-full bg-abyss border border-borderDark rounded-lg px-3 py-1.5 text-slate-200 outline-none focus:border-sky-500">
+                </div>
+
+                <!-- ntfy.sh Bildirim -->
+                <div class="space-y-1.5 pt-2 border-t border-borderDark">
+                    <label class="font-semibold text-teal-300 block">ntfy.sh Kanal Adı (Opsiyonel - Telefon Bildirimi)</label>
+                    <input type="text" id="set-ntfy-topic" placeholder="orn: ada_rpg_gizli_kanal_77" class="w-full bg-abyss border border-borderDark rounded-lg px-3 py-2 text-slate-100 outline-none focus:border-teal-500">
+                </div>
+
+                <!-- Masaüstü Otomatik Odaklanma -->
+                <div class="flex items-center justify-between pt-2 border-t border-borderDark">
+                    <div>
+                        <div class="font-semibold text-slate-200">Bilgisayarda Otomatik Odaklan</div>
+                        <div class="text-[11px] text-slate-400">Telefonda klavye açılmaması için her zaman kapalıdır.</div>
+                    </div>
+                    <input type="checkbox" id="set-desktop-autofocus" class="w-4 h-4 accent-amber-500">
+                </div>
+
+                <!-- Manuel Yedekleme -->
+                <div class="pt-2 border-t border-borderDark space-y-2">
+                    <div class="font-semibold text-slate-200">Manuel Kayıt Yedekleme</div>
+                    <div class="flex gap-2">
+                        <button onclick="exportSaveToClipboard()" class="flex-1 py-2 rounded-lg bg-card hover:bg-slate-700 border border-borderDark text-slate-200 font-medium">Kaydı Kopyala</button>
+                        <button onclick="openImportModal()" class="flex-1 py-2 rounded-lg bg-card hover:bg-slate-700 border border-borderDark text-slate-200 font-medium">Kayıt Yükle</button>
+                        <button onclick="confirmResetGame()" class="px-3 py-2 rounded-lg bg-red-950/70 hover:bg-red-900 border border-red-800 text-red-300 font-medium">Sıfırla</button>
+                    </div>
+                </div>
+            </div>
+            <div class="p-3 bg-card border-t border-borderDark flex justify-end gap-2">
+                <button onclick="closeSettingsModal()" class="px-4 py-2 rounded-lg bg-abyss text-slate-300 text-xs font-medium">İptal</button>
+                <button onclick="saveSettings()" class="px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold">Kaydet</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- MODAL: KEŞİF ORTASI KARAR (SÜREYİ DONDURUR)               -->
+    <!-- ========================================================= -->
+    <div id="modal-decision" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-panel border border-amber-500/60 rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4">
+            <div class="flex items-center gap-2 text-amber-400 font-serif font-bold text-base">
+                <i data-lucide="alert-circle" class="w-5 h-5"></i>
+                <span id="decision-title">Keşifte Beklenmedik Bir Olay!</span>
+            </div>
+            <p id="decision-desc" class="text-sm text-slate-200 leading-relaxed"></p>
+            <div class="text-[11px] text-amber-300/80 bg-amber-950/40 px-3 py-1.5 rounded-lg border border-amber-800/50">
+                Keşif süren karar verene kadar donduruldu.
+            </div>
+            <div id="decision-buttons" class="flex flex-col gap-2"></div>
+        </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- MODAL: TUR BAZLI KRİTİK SAVAŞ                             -->
+    <!-- ========================================================= -->
+    <div id="modal-combat" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-panel border border-red-700/70 rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 id="combat-enemy-name" class="font-serif font-bold text-red-400 text-base">Tehlikeli Düşman</h3>
+                <span id="combat-enemy-hp-text" class="text-xs font-mono text-red-300">HP: 60/60</span>
+            </div>
+            <div class="w-full h-2 bg-abyss rounded-full overflow-hidden">
+                <div id="combat-enemy-hp-bar" class="h-full bg-red-600 transition-all" style="width:100%"></div>
+            </div>
+            <div id="combat-log" class="bg-abyss border border-borderDark rounded-xl p-3 h-36 overflow-y-auto text-xs text-slate-300 space-y-1.5"></div>
+            <div class="grid grid-cols-2 gap-2">
+                <button onclick="combatAction('attack')" class="py-2 rounded-xl bg-red-700 hover:bg-red-600 text-white text-xs font-semibold">Saldır</button>
+                <button onclick="combatAction('defend')" class="py-2 rounded-xl bg-sky-800 hover:bg-sky-700 text-white text-xs font-semibold">Savun</button>
+                <button onclick="combatAction('heal')" class="py-2 rounded-xl bg-emerald-800 hover:bg-emerald-700 text-white text-xs font-semibold">Eşya Kullan</button>
+                <button onclick="combatAction('flee')" class="py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs font-semibold">Kaç</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- MODAL: MANUEL KAYIT YÜKLEME                               -->
+    <!-- ========================================================= -->
+    <div id="modal-import" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+        <div class="bg-panel border border-borderDark rounded-2xl max-w-md w-full p-4 space-y-3">
+            <h3 class="font-bold text-sm text-amber-400">Kayıt Kodunu Yapıştır (JSON)</h3>
+            <textarea id="import-json-text" rows="5" class="w-full bg-abyss border border-borderDark rounded-xl p-2.5 text-xs font-mono text-emerald-300 outline-none"></textarea>
+            <div class="flex justify-end gap-2">
+                <button onclick="document.getElementById('modal-import').classList.add('hidden')" class="px-3 py-1.5 rounded-lg bg-card text-xs">İptal</button>
+                <button onclick="importSaveFromText()" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold">Yükle</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- OYUN MOTORU VE JAVASCRIPT                                 -->
+    <!-- ========================================================= -->
+    <script>
+        // ==========================================
+        // 1. SABİTLER & AYARLAR (LOCALSTORAGE)
+        // ==========================================
+        const STATE_KEY = 'issiz_ada_kronikleri_state_v1';
+        const SETTINGS_KEY = 'issiz_ada_kronikleri_settings_v1';
+        const isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+
+        let settings = loadSettings();
+        let gameState = loadGame() || createInitialState();
+        let isAiBusy = false;
+
+        function loadSettings() {
+            try {
+                return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {
+                    apiKey: '',
+                    model: 'gemini-3-flash-preview',
+                    fbUrl: '',
+                    fbSlot: '',
+                    ntfyTopic: '',
+                    desktopAutofocus: false
+                };
+            } catch {
+                return { apiKey: '', model: 'gemini-3-flash-preview', fbUrl: '', fbSlot: '', ntfyTopic: '', desktopAutofocus: false };
+            }
+        }
+
+        function createInitialState() {
+            return {
+                updatedAt: Date.now(),
+                player: {
+                    level: 1, xp: 0, maxXp: 100,
+                    hp: 100, maxHp: 100,
+                    energy: 100, maxEnergy: 100,
+                    hunger: 100, thirst: 100,
+                    gold: 0,
+                    bagCapacity: 12,
+                    storageCapacity: 30,
+                    baseSecurity: 1,
+                    location: "Üs Kampı (Kıyı)"
+                },
+                weather: "Sisli",
+                equipped: {
+                    silah: null,
+                    zirh: null,
+                    canta: { id: 'c1', ad: 'Yırtık Keten Torba', tur: 'canta', nadirlik: 'siradan', seviye: 1, dayaniklilik: 85, maxDayaniklilik: 100, statlar: [], aciklama: 'Eski bir taşıma torbası.' },
+                    alet: { id: 'a1', ad: 'Kırık Çakı', tur: 'alet', nadirlik: 'siradan', seviye: 1, dayaniklilik: 70, maxDayaniklilik: 100, statlar: [], aciklama: 'Paslı ama iş görür bir çakı.' }
+                },
+                backpack: [
+                    { id: 'i1', ad: 'Temiz Su Matarası', tur: 'tuketilebilir', nadirlik: 'siradan', seviye: 1, adet: 2, etki: { thirst: 35 }, aciklama: 'Susuzluğu giderir.' },
+                    { id: 'i2', ad: 'Konserve Et', tur: 'tuketilebilir', nadirlik: 'yaygin', seviye: 1, adet: 1, etki: { hunger: 40, hp: 10 }, aciklama: 'Kıyıya vurmuş sağlam bir konserve.' },
+                    { id: 'i3', ad: 'Kuru Odun', tur: 'kaynak', nadirlik: 'siradan', seviye: 1, adet: 4, aciklama: 'Ateş ve basit üretim için.' }
+                ],
+                storage: [],
+                professions: {
+                    balikcilik: { ad: 'Balıkçılık', seviye: 1, xp: 0, maxXp: 50, yetenekler: ['Basit Olta'] },
+                    tarim: { ad: 'Tarım', seviye: 1, xp: 0, maxXp: 50, yetenekler: ['Yabani Ekim'] },
+                    odunculuk: { ad: 'Odunculuk', seviye: 1, xp: 0, maxXp: 50, yetenekler: ['Dal Toplama'] },
+                    uretim: { ad: 'Üretim', seviye: 1, xp: 0, maxXp: 50, yetenekler: ['İlkel Birleştirme'] }
+                },
+                recipes: [
+                    { id: 'r1', ad: 'Basit Olta', meslek: 'uretim', sureSn: 45, malzemeler: [{ ad: 'Kuru Odun', adet: 2 }], cikti: { ad: 'Basit Olta', tur: 'alet', nadirlik: 'siradan', seviye: 1, dayaniklilik: 100, maxDayaniklilik: 100, statlar: [], aciklama: 'Balık tutmanı sağlar.' } },
+                    { id: 'r2', ad: 'Sivri Tahta Mızrak', meslek: 'uretim', sureSn: 60, malzemeler: [{ ad: 'Kuru Odun', adet: 3 }], cikti: { ad: 'Sivri Tahta Mızrak', tur: 'silah', nadirlik: 'yaygin', seviye: 1, dayaniklilik: 100, maxDayaniklilik: 100, statlar: ['+3 Saldırı'], aciklama: 'Kendini savunmak için basit mızrak.' } }
+                ],
+                locations: [
+                    { id: 'base', ad: 'Üs Kampı (Kıyı)', x: 300, y: 170, sureDk: 0, tur: 'us', aciklama: 'Kıyıdaki başlangıç kampın.' },
+                    { id: 'forest', ad: 'Sık Çam Ormanı', x: 180, y: 110, sureDk: 15, tur: 'dogal', aciklama: 'Odun ve bilinmeyen meyvelerle dolu.' }
+                ],
+                droppedBag: null, // { x, y, items: [], droppedAt: timestamp, frozen: false }
+                activeTask: null, // { type, title, startedAt, endAt, pausedAt, midEvent, payload }
+                passiveTasks: [], // [{ id, title, endAt, reward }]
+                dynamicTrackers: [
+                    { ad: 'Ada Gizemi', deger: 'Bilinmiyor' }
+                ],
+                codex: [
+                    { baslik: 'Kıyıya Vuruş', kategori: 'Hikaye', icerik: 'Tuzlu su ve fırtına sesleriyle uyandın. Cebinde sadece kırık bir çakı ve pusulasız bir gelecek var.' }
+                ],
+                expeditionLogs: [],
+                economySalesCount: {}, // Anti-exploit arz/talep sayacı
+                combat: null, // Aktif tur bazlı savaş
+                quickActions: [
+                    'Kıyıdaki enkaz parçalarını ve sahili dikkatlice incele',
+                    'Sık Çam Ormanı sınırına bakıp yenilebilir bir şey ara',
+                    'Kamp ateşi yakmak için uygun ve korunaklı bir yer seç'
+                ],
+                story: [
+                    {
+                        role: 'gm',
+                        text: 'Ağır bir sis tabakasının altında, ıslak kumların üzerinde gözlerini açıyorsun. Kulağında hâlâ uzaklardan gelen dalga uğultuları ve açıklayamadığın metalik bir çınlama yankılanıyor. Kıyıya vurmuş birkaç kırık ahşap parçası dışında buraya nasıl geldiğine dair net bir iz yok.\n\nİleride yoğun bir orman, arkanda ise sonu görünmeyen gri bir deniz uzanıyor. Hayatta kalmak, bu adanın sırrını çözmek ve buradan çıkmanın bir yolunu bulmak zorundasın. İlk hamlen ne olacak?'
+                    }
+                ]
+            };
+        }
+
+        function loadGame() {
+            try {
+                const raw = localStorage.getItem(STATE_KEY);
+                return raw ? JSON.parse(raw) : null;
+            } catch { return null; }
+        }
+
+        function saveGame(syncCloud = true) {
+            gameState.updatedAt = Date.now();
+            try {
+                localStorage.setItem(STATE_KEY, JSON.stringify(gameState));
+            } catch (e) { console.error(e); }
+            if (syncCloud && settings.fbUrl && settings.fbSlot) {
+                pushToFirebase();
+            }
+        }
+
+        // ==========================================
+        // 2. TOAST & NTFY.SH BİLDİRİMLERİ
+        // ==========================================
+        function showToast(msg, type = 'info') {
+            const colors = {
+                info: 'bg-card border-borderDark text-slate-200',
+                success: 'bg-emerald-950/95 border-emerald-600 text-emerald-200',
+                warn: 'bg-amber-950/95 border-amber-600 text-amber-200',
+                error: 'bg-red-950/95 border-red-600 text-red-200'
+            };
+            const el = document.createElement('div');
+            el.className = `px-3.5 py-2 rounded-xl border shadow-xl text-xs font-medium animate-toast ${colors[type] || colors.info}`;
+            el.textContent = msg;
+            document.getElementById('toast-container').appendChild(el);
+            setTimeout(() => el.remove(), 3300);
+        }
+
+        async function scheduleNtfy(title, message, delaySeconds) {
+            if (!settings.ntfyTopic || delaySeconds < 5) return;
+            try {
+                await fetch(`https://ntfy.sh/${encodeURIComponent(settings.ntfyTopic.trim())}`, {
+                    method: 'POST',
+                    headers: {
+                        'Title': title,
+                        'Delay': `${Math.round(delaySeconds)}s`
+                    },
+                    body: message
+                });
+            } catch (e) {
+                console.warn('ntfy bildirimi gönderilemedi:', e);
+            }
+        }
+
+        // ==========================================
+        // 3. BULUT SENKRONİZASYON (FIREBASE REST)
+        // ==========================================
+        async function pushToFirebase() {
+            if (!settings.fbUrl || !settings.fbSlot) return;
+            const url = `${settings.fbUrl.replace(/\/$/, '')}/saves/${encodeURIComponent(settings.fbSlot)}.json`;
+            try {
+                await fetch(url, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(gameState)
+                });
+            } catch (e) { console.warn('Bulut kayıt hatası:', e); }
+        }
+
+        async function pullFromFirebase(manual = false) {
+            if (!settings.fbUrl || !settings.fbSlot) {
+                if (manual) showToast('Bulut için Ayarlar\'dan Firebase URL ve Slot gir.', 'warn');
+                return;
+            }
+            const url = `${settings.fbUrl.replace(/\/$/, '')}/saves/${encodeURIComponent(settings.fbSlot)}.json`;
+            try {
+                const res = await fetch(url);
+                if (!res.ok) throw new Error('Bulut okuma hatası');
+                const remote = await res.json();
+                if (remote && remote.updatedAt && remote.updatedAt > (gameState.updatedAt || 0)) {
+                    gameState = remote;
+                    localStorage.setItem(STATE_KEY, JSON.stringify(gameState));
+                    renderAll();
+                    showToast('Buluttan en güncel kayıt çekildi!', 'success');
+                } else if (manual) {
+                    await pushToFirebase();
+                    showToast('Kaydın bulutla eşitlendi.', 'success');
+                }
+            } catch (e) {
+                if (manual) showToast('Bulut bağlantısı kurulamadı.', 'error');
+            }
+        }
+
+        // ==========================================
+        // 4. GİZLİ ZAR MOTORU (ASLA GÖSTERİLMEZ)
+        // ==========================================
+        function rollHiddenDice(professionKey = null) {
+            const d20 = Math.floor(Math.random() * 20) + 1;
+            const profLevel = (professionKey && gameState.professions[professionKey])
+                ? gameState.professions[professionKey].seviye
+                : gameState.player.level;
+            const bonus = Math.floor(Math.sqrt(profLevel) * 2);
+            let outcome = 'Normal Başarı';
+            if (d20 === 1) outcome = 'Doğal 1 - Kritik Aksilik';
+            else if (d20 === 20) outcome = 'Doğal 20 - Kritik Başarı';
+            else if (d20 + bonus < 10) outcome = 'Zorlanma / Başarısızlık';
+            else if (d20 + bonus >= 17) outcome = 'Güçlü Başarı';
+
+            return { d20, bonus, total: d20 + bonus, outcome };
+        }
+
+        // ==========================================
+        // 5. EKONOMİ & ANTI-EXPLOIT HESAPLARI
+        // ==========================================
+        function getSellPrice(item) {
+            const rarityMult = { siradan: 1, yaygin: 2, nadir: 4, destansi: 8, efsanevi: 16 };
+            const base = Math.max(2, (item.seviye || 1) * 5 * (rarityMult[item.nadirlik] || 1));
+            const soldCount = gameState.economySalesCount[item.ad] || 0;
+            // Arz-talep düşüşü: Aynı eşyayı çok sattıkça fiyat %25 tabanına kadar düşer
+            const decay = Math.max(0.25, 1 - (soldCount * 0.08));
+            return Math.max(1, Math.floor(base * decay));
+        }
+
+        // ==========================================
+        // 6. GERÇEK ZAMANLI ZAMANLAYICI DÖNGÜSÜ
+        // ==========================================
+        function tickTimers() {
+            const now = Date.now();
+            let changed = false;
+
+            // 1. Kayıp Çanta 24 Saat Kontrolü (Yola çıkıldıysa donar)
+            if (gameState.droppedBag && !gameState.droppedBag.frozen) {
+                if (now - gameState.droppedBag.droppedAt >= 24 * 60 * 60 * 1000) {
+                    gameState.droppedBag = null;
+                    showToast('24 saat geçtiği için kayıp çantan yağmalandı ve kayboldu.', 'error');
+                    changed = true;
+                }
+            }
+
+            // 2. Aktif Görev (1 Slot)
+            const task = gameState.activeTask;
+            const barEl = document.getElementById('active-task-bar');
+            if (task) {
+                barEl.classList.remove('hidden');
+                if (task.pausedAt) {
+                    document.getElementById('active-task-title').textContent = `${task.title} (Karar Bekleniyor)`;
+                    document.getElementById('active-task-timer').textContent = 'DURDU';
+                } else {
+                    const total = task.endAt - task.startedAt;
+                    const rem = Math.max(0, task.endAt - now);
+                    const pct = Math.min(100, ((total - rem) / Math.max(1, total)) * 100);
+                    document.getElementById('active-task-title').textContent = task.title;
+                    document.getElementById('active-task-timer').textContent = formatDuration(rem);
+                    document.getElementById('active-task-progress').style.width = `${pct}%`;
+
+                    // Keşif ortası karar kontrolü
+                    if (task.midEvent && !task.midEvent.triggered && now >= task.midEvent.triggerAt) {
+                        task.midEvent.triggered = true;
+                        task.pausedAt = now;
+                        saveGame();
+                        openDecisionModal(task.midEvent);
+                        return;
+                    }
+
+                    // Süre doldu
+                    if (rem <= 0) {
+                        completeActiveTask(task);
+                        changed = true;
+                    }
+                }
+            } else {
+                barEl.classList.add('hidden');
+            }
+
+            // 3. Pasif Görevler (Çoklu Slot)
+            if (gameState.passiveTasks.length > 0) {
+                const remaining = [];
+                for (const pt of gameState.passiveTasks) {
+                    if (now >= pt.endAt) {
+                        if (pt.rewardItem) addItemToBackpack(pt.rewardItem);
+                        showToast(`Arka plan işi bitti: ${pt.title}`, 'success');
+                        changed = true;
+                    } else {
+                        remaining.push(pt);
+                    }
+                }
+                if (remaining.length !== gameState.passiveTasks.length) {
+                    gameState.passiveTasks = remaining;
+                }
+                renderPassiveTasks();
+            }
+
+            if (changed) {
+                saveGame();
+                renderAll();
+            }
+        }
+
+        function formatDuration(ms) {
+            const sec = Math.ceil(ms / 1000);
+            const m = Math.floor(sec / 60);
+            const s = sec % 60;
+            return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+        }
+
+        function completeActiveTask(task) {
+            gameState.activeTask = null;
+            if (task.type === 'craft' && task.payload?.cikti) {
+                const item = JSON.parse(JSON.stringify(task.payload.cikti));
+                item.id = 'itm_' + Date.now();
+                item.dayaniklilik = 100; // Kendi ürettiklerimiz her zaman %100
+                addItemToBackpack(item);
+                gainProfXp('uretim', 18);
+                gainMainXp(15);
+                showToast(`Üretim tamamlandı: ${item.ad}`, 'success');
+            } else if (task.type === 'gather') {
+                const prof = task.payload.prof;
+                gainProfXp(prof, 15);
+                gainMainXp(12);
+                const rewardMap = {
+                    odunculuk: { ad: 'Kuru Odun', tur: 'kaynak', nadirlik: 'siradan', seviye: 1, adet: 2, aciklama: 'Ormandan toplanan sağlam odun.' },
+                    balikcilik: { ad: 'Taze Balık', tur: 'tuketilebilir', nadirlik: 'siradan', seviye: 1, adet: 1, etki: { hunger: 30, hp: 5 }, aciklama: 'Kıyıdan tutulan taze balık.' }
+                };
+                if (rewardMap[prof]) addItemToBackpack(rewardMap[prof]);
+                showToast(`${task.title} tamamlandı!`, 'success');
+            } else if (task.type === 'corpse_run') {
+                if (gameState.droppedBag) {
+                    gameState.droppedBag.items.forEach(i => addItemToBackpack(i));
+                    gameState.droppedBag = null;
+                    showToast('Kayıp çantana ulaştın ve eşyalarını geri aldın!', 'success');
+                }
+            } else if (task.type === 'expedition') {
+                const summary = `Keşif (${task.title}) tamamlandı.`;
+                gameState.expeditionLogs.unshift({ tarih: new Date().toLocaleTimeString('tr-TR', {hour:'2-digit', minute:'2-digit'}), metin: summary });
+                if (settings.apiKey) {
+                    sendActionToAI(`Keşfim (${task.title}) sona erdi ve üsse dönüyorum. Bu keşfin özetini, bulduğum ganimetleri veya karşılaştığım izleri anlat.`, 'odunculuk', true);
+                } else {
+                    showToast('Keşif tamamlandı! Detaylı sonuç için API anahtarı gir.', 'info');
+                }
+            }
+        }
+
+        // ==========================================
+        // 7. TEMEL İŞLEMLER, ÜRETİM VE KEŞİF
+        // ==========================================
+        function startBasicGather(prof) {
+            if (gameState.activeTask) return showToast('Şu an başka bir aktif işin sürüyor!', 'warn');
+            if (gameState.player.energy < 10) return showToast('Enerjin çok düşük, biraz dinlen.', 'warn');
+
+            if (prof === 'tarim') {
+                // Pasif iş (arka planda büyür)
+                gameState.player.energy -= 10;
+                gameState.player.hunger = Math.max(0, gameState.player.hunger - 5);
+                const endAt = Date.now() + 90 * 1000;
+                gameState.passiveTasks.push({
+                    id: 'pt_' + Date.now(),
+                    title: 'Yabani Ekin Büyüyor',
+                    endAt,
+                    rewardItem: { ad: 'Hasat Edilmiş Yumru', tur: 'tuketilebilir', nadirlik: 'siradan', seviye: 1, adet: 2, etki: { hunger: 25 }, aciklama: 'Besleyici ada yumrusu.' }
+                });
+                gainProfXp('tarim', 10);
+                showToast('Ekin ekildi! Arka planda büyürken başka işler yapabilirsin.', 'success');
+                saveGame(); renderAll();
+                return;
+            }
+
+            const profLvl = gameState.professions[prof]?.seviye || 1;
+            const durationSec = Math.max(10, Math.round(30 - profLvl * 1.5));
+            gameState.player.energy -= 12;
+            gameState.player.hunger = Math.max(0, gameState.player.hunger - 6);
+            gameState.player.thirst = Math.max(0, gameState.player.thirst - 6);
+
+            const now = Date.now();
+            gameState.activeTask = {
+                type: 'gather',
+                title: prof === 'odunculuk' ? 'Odun Toplanıyor' : 'Balık Tutuluyor',
+                startedAt: now,
+                endAt: now + durationSec * 1000,
+                payload: { prof }
+            };
+            saveGame(); renderAll();
+        }
+
+        function restAtCamp() {
+            if (gameState.activeTask) return showToast('Aktif işin bitmeden dinlenemezsin.', 'warn');
+            gameState.player.energy = gameState.player.maxEnergy;
+            gameState.player.hp = Math.min(gameState.player.maxHp, gameState.player.hp + 20);
+            gameState.player.hunger = Math.max(0, gameState.player.hunger - 10);
+            gameState.player.thirst = Math.max(0, gameState.player.thirst - 10);
+            showToast('Kampta dinlendin. Enerjin yenilendi.', 'success');
+            saveGame(); renderAll();
+        }
+
+        function startCraft(recipeId) {
+            if (gameState.activeTask) return showToast('Şu an başka bir aktif işin sürüyor!', 'warn');
+            const rec = gameState.recipes.find(r => r.id === recipeId);
+            if (!rec) return;
+
+            // Malzeme kontrolü (Sadece üstümdekiler)
+            for (const req of rec.malzemeler) {
+                const owned = gameState.backpack.filter(i => i.ad.toLowerCase() === req.ad.toLowerCase()).reduce((s, i) => s + (i.adet || 1), 0);
+                if (owned < req.adet) return showToast(`Yetersiz malzeme: ${req.ad} (${owned}/${req.adet})`, 'error');
+            }
+            // Malzemeleri düş
+            for (const req of rec.malzemeler) removeItemFromBackpack(req.ad, req.adet);
+
+            const profLvl = gameState.professions[rec.meslek]?.seviye || 1;
+            const speedMult = Math.max(0.4, 1 - (profLvl - 1) * 0.04);
+            const durSec = Math.max(8, Math.round(rec.sureSn * speedMult));
+            const now = Date.now();
+
+            gameState.activeTask = {
+                type: 'craft',
+                title: `Üretiliyor: ${rec.ad}`,
+                startedAt: now,
+                endAt: now + durSec * 1000,
+                payload: rec
+            };
+            scheduleNtfy('Üretim Tamamlandı', `${rec.ad} üretimi bitti!`, durSec);
+            showToast(`${rec.ad} üretimine başlandı (${durSec} sn).`, 'info');
+            saveGame(); renderAll();
+        }
+
+        function attemptFreeCraft() {
+            const text = document.getElementById('free-craft-input').value.trim();
+            if (!text) return;
+            document.getElementById('free-craft-input').value = '';
+            switchTab('macera');
+            sendActionToAI(`[SERBEST İCAT DENEMESİ] ${text}`, 'uretim');
+        }
+
+        function startRandomExpedition() {
+            if (gameState.activeTask) return showToast('Zaten aktif bir işin veya keşfin var!', 'warn');
+            const mins = Math.floor(Math.random() * 51) + 10; // 10 - 60 dk
+            const durMs = mins * 60 * 1000;
+            const now = Date.now();
+
+            // %50 ihtimalle yarı yolda karar olayı
+            const hasMidEvent = Math.random() < 0.5;
+            const midEvent = hasMidEvent ? {
+                triggered: false,
+                triggerAt: now + Math.floor(durMs / 2),
+                title: 'Yolda Dikkat Çekici Bir İz!',
+                desc: 'Keşfin yarısında sisin içinde terk edilmiş eski bir baraka ve taze ayak izleri fark ettin. Ne yapmak istersin?',
+                options: [
+                    { label: 'İçeri girip araştır (Riskli, yüksek ganimet)', action: 'explore_deep' },
+                    { label: 'Not al ve güvenli şekilde üsse dön', action: 'return_safe' }
+                ]
+            } : null;
+
+            gameState.activeTask = {
+                type: 'expedition',
+                title: `Bilinmeyen Bölge Keşfi (${mins} dk)`,
+                startedAt: now,
+                endAt: now + durMs,
+                midEvent
+            };
+
+            if (midEvent) {
+                scheduleNtfy('Keşifte Karar Bekleniyor!', 'Adada beklenmedik bir yer buldun. Süre donduruldu.', Math.floor(durMs / 2000));
+            } else {
+                scheduleNtfy('Keşif Tamamlandı', 'Keşiften üsse döndün, ganimetlerini incele!', mins * 60);
+            }
+
+            showToast(`${mins} dakikalık keşif başladı!`, 'success');
+            saveGame(); renderAll();
+        }
+
+        function startCorpseRun() {
+            if (!gameState.droppedBag) return;
+            if (gameState.activeTask) return showToast('Önce mevcut aktif işini bitirmelisin.', 'warn');
+            gameState.droppedBag.frozen = true; // Yola çıkıldığı an 24 saatlik silinme donar!
+            const now = Date.now();
+            gameState.activeTask = {
+                type: 'corpse_run',
+                title: 'Kayıp Çantaya Yolculuk',
+                startedAt: now,
+                endAt: now + 5 * 60 * 1000
+            };
+            showToast('Kayıp çantan için yola çıktın! Silinme süresi donduruldu.', 'success');
+            saveGame(); renderAll();
+        }
+
+        // ==========================================
+        // 8. KARAR MODALI & TUR BAZLI SAVAŞ & BAYILMA
+        // ==========================================
+        function openDecisionModal(ev) {
+            document.getElementById('decision-title').textContent = ev.title;
+            document.getElementById('decision-desc').textContent = ev.desc;
+            const btns = document.getElementById('decision-buttons');
+            btns.innerHTML = '';
+            ev.options.forEach(opt => {
+                const b = document.createElement('button');
+                b.className = 'w-full py-2.5 px-3 rounded-xl bg-card hover:bg-slate-700 border border-borderDark text-xs font-semibold text-slate-100 text-left transition';
+                b.textContent = opt.label;
+                b.onclick = () => resolveDecision(opt);
+                btns.appendChild(b);
+            });
+            document.getElementById('modal-decision').classList.remove('hidden');
+        }
+
+        function resolveDecision(opt) {
+            document.getElementById('modal-decision').classList.add('hidden');
+            const task = gameState.activeTask;
+            if (task && task.pausedAt) {
+                const pausedDur = Date.now() - task.pausedAt;
+                task.endAt += pausedDur;
+                task.pausedAt = null;
+                if (opt.action === 'return_safe') {
+                    task.endAt = Date.now() + 5000; // Hızlı dönüş
+                }
+            }
+            saveGame(); renderAll();
+            sendActionToAI(`Keşif ortasında şu kararı verdim: ${opt.label}`);
+        }
+
+        function startTurnBasedCombat(enemyName, enemyHp, enemyDmg) {
+            gameState.combat = { name: enemyName, hp: enemyHp, maxHp: enemyHp, dmg: enemyDmg, log: [`${enemyName} karşına çıktı!`] };
+            renderCombatModal();
+            document.getElementById('modal-combat').classList.remove('hidden');
+        }
+
+        function combatAction(type) {
+            const c = gameState.combat;
+            if (!c) return;
+            const roll = rollHiddenDice();
+            const weaponBonus = gameState.equipped.silah ? (gameState.equipped.silah.seviye * 3 + 4) : 2;
+
+            if (type === 'attack') {
+                const dmg = Math.max(2, Math.floor((roll.d20 / 2) + weaponBonus));
+                c.hp = Math.max(0, c.hp - dmg);
+                c.log.push(`Saldırdın ve ${dmg} hasar verdin.`);
+            } else if (type === 'defend') {
+                c.log.push('Savunma pozisyonu aldın.');
+            } else if (type === 'heal') {
+                const healItem = gameState.backpack.find(i => i.tur === 'tuketilebilir' && i.etki?.hp);
+                if (healItem) {
+                    gameState.player.hp = Math.min(gameState.player.maxHp, gameState.player.hp + healItem.etki.hp);
+                    removeItemFromBackpack(healItem.ad, 1);
+                    c.log.push(`${healItem.ad} kullandın (+${healItem.etki.hp} Can).`);
+                } else {
+                    c.log.push('Çantanda can yenileyen eşya yok!');
+                }
+            } else if (type === 'flee') {
+                if (roll.d20 >= 10) {
+                    gameState.combat = null;
+                    document.getElementById('modal-combat').classList.add('hidden');
+                    showToast('Savaştan başarıyla kaçtın!', 'warn');
+                    saveGame(); renderAll(); return;
+                } else {
+                    c.log.push('Kaçmayı başaramadın!');
+                }
+            }
+
+            if (c.hp <= 0) {
+                gameState.combat = null;
+                document.getElementById('modal-combat').classList.add('hidden');
+                gainMainXp(35);
+                showToast(`${c.name} yenildi!`, 'success');
+                saveGame(); renderAll(); return;
+            }
+
+            // Düşman saldırısı
+            const eDmg = Math.max(1, type === 'defend' ? Math.floor(c.dmg / 2) : c.dmg);
+            gameState.player.hp = Math.max(0, gameState.player.hp - eDmg);
+            c.log.push(`${c.name} sana ${eDmg} hasar verdi!`);
+
+            if (gameState.player.hp <= 0) {
+                gameState.combat = null;
+                document.getElementById('modal-combat').classList.add('hidden');
+                handleKnockout();
+                return;
+            }
+
+            saveGame(); renderCombatModal(); renderAll();
+        }
+
+        function handleKnockout() {
+            // Çantadaki kaynakları düşür
+            const dropped = gameState.backpack.filter(i => i.tur === 'kaynak' || i.tur === 'tuketilebilir');
+            gameState.backpack = gameState.backpack.filter(i => i.tur !== 'kaynak' && i.tur !== 'tuketilebilir');
+
+            if (dropped.length > 0) {
+                gameState.droppedBag = {
+                    x: 120 + Math.floor(Math.random() * 360),
+                    y: 70 + Math.floor(Math.random() * 200),
+                    items: dropped,
+                    droppedAt: Date.now(),
+                    frozen: false
+                };
+            }
+
+            // Ekipman dayanıklılığı %30 düşer (min %1, %5 altı kırılır)
+            Object.keys(gameState.equipped).forEach(slot => {
+                const eq = gameState.equipped[slot];
+                if (!eq) return;
+                eq.dayaniklilik = Math.max(1, eq.dayaniklilik - 30);
+                if (eq.dayaniklilik < 5) {
+                    showToast(`${eq.ad} kırıldı!`, 'error');
+                    gameState.equipped[slot] = null;
+                }
+            });
+
+            gameState.player.hp = Math.floor(gameState.player.maxHp * 0.4);
+            gameState.player.location = 'Üs Kampı (Kıyı)';
+            gameState.story.push({
+                role: 'gm',
+                text: 'Gözlerini saatler sonra üs kampında, yaralı bir halde açıyorsun. Çantandaki kaynakları düştüğün yerde bıraktın; 24 saat içinde gidip geri alabilirsin.'
+            });
+            showToast('Bayıldın! Kaynakların haritada Kayıp Çanta olarak işaretlendi.', 'error');
+            saveGame(); renderAll();
+        }
+
+        // ==========================================
+        // 9. ENVANTER, DEPO VE GELİŞTİRME FONKSİYONLARI
+        // ==========================================
+        function addItemToBackpack(item) {
+            const existing = gameState.backpack.find(i => i.ad === item.ad && (i.tur === 'kaynak' || i.tur === 'tuketilebilir'));
+            if (existing) {
+                existing.adet = (existing.adet || 1) + (item.adet || 1);
+            } else {
+                if (gameState.backpack.length >= gameState.player.bagCapacity) {
+                    gameState.storage.push({ ...item, id: item.id || 'st_' + Date.now() });
+                    showToast(`Çantan dolu, ${item.ad} Üs Sandığına aktarıldı.`, 'warn');
+                    return;
+                }
+                gameState.backpack.push({ ...item, id: item.id || 'bg_' + Date.now() });
+            }
+        }
+
+        function removeItemFromBackpack(name, qty = 1) {
+            const idx = gameState.backpack.findIndex(i => i.ad.toLowerCase() === name.toLowerCase());
+            if (idx === -1) return;
+            const item = gameState.backpack[idx];
+            if ((item.adet || 1) > qty) item.adet -= qty;
+            else gameState.backpack.splice(idx, 1);
+        }
+
+        window.useBackpackItem = function(idx) {
+            const item = gameState.backpack[idx];
+            if (!item || item.tur !== 'tuketilebilir') return;
+            if (item.etki?.hp) gameState.player.hp = Math.min(gameState.player.maxHp, gameState.player.hp + item.etki.hp);
+            if (item.etki?.hunger) gameState.player.hunger = Math.min(100, gameState.player.hunger + item.etki.hunger);
+            if (item.etki?.thirst) gameState.player.thirst = Math.min(100, gameState.player.thirst + item.etki.thirst);
+            removeItemFromBackpack(item.ad, 1);
+            showToast(`${item.ad} kullanıldı.`, 'success');
+            saveGame(); renderAll();
+        };
+
+        window.equipBackpackItem = function(idx) {
+            const item = gameState.backpack[idx];
+            if (!item) return;
+            if ((item.seviye || 1) > gameState.player.level) {
+                return showToast(`Bunu kuşanmak için Seviye ${item.seviye} olmalısın!`, 'error');
+            }
+            const slot = item.tur;
+            if (!['silah', 'zirh', 'canta', 'alet'].includes(slot)) return;
+            const old = gameState.equipped[slot];
+            gameState.backpack.splice(idx, 1);
+            if (old) gameState.backpack.push(old);
+            gameState.equipped[slot] = item;
+            showToast(`${item.ad} kuşanıldı.`, 'success');
+            saveGame(); renderAll();
+        };
+
+        window.moveToStorage = function(idx) {
+            if (gameState.storage.length >= gameState.player.storageCapacity) return showToast('Üs sandığı dolu!', 'error');
+            const [item] = gameState.backpack.splice(idx, 1);
+            gameState.storage.push(item);
+            saveGame(); renderAll();
+        };
+
+        window.moveToBackpack = function(idx) {
+            if (gameState.backpack.length >= gameState.player.bagCapacity) return showToast('Çantan dolu!', 'error');
+            const [item] = gameState.storage.splice(idx, 1);
+            gameState.backpack.push(item);
+            saveGame(); renderAll();
+        };
+
+        function repairAllEquipped() {
+            let cost = 0;
+            Object.values(gameState.equipped).forEach(eq => {
+                if (eq && eq.dayaniklilik < eq.maxDayaniklilik) {
+                    cost += Math.ceil((eq.maxDayaniklilik - eq.dayaniklilik) * 0.4);
+                }
+            });
+            if (cost === 0) return showToast('Tüm ekipmanların sağlam.', 'info');
+            if (gameState.player.gold < cost) return showToast(`Tamir için ${cost} Altın gerekiyor.`, 'error');
+            gameState.player.gold -= cost;
+            Object.values(gameState.equipped).forEach(eq => { if (eq) eq.dayaniklilik = eq.maxDayaniklilik; });
+            showToast(`Ekipmanlar ${cost} Altın karşılığında tamir edildi.`, 'success');
+            saveGame(); renderAll();
+        }
+
+        function upgradeStorage() {
+            const cost = gameState.player.storageCapacity * 2;
+            if (gameState.player.gold < cost) return showToast(`Yetersiz altın (${cost} Altın gerekli).`, 'error');
+            gameState.player.gold -= cost;
+            gameState.player.storageCapacity += 10;
+            showToast('Üs sandığı +10 kapasite genişletildi!', 'success');
+            saveGame(); renderAll();
+        }
+
+        function upgradeBaseSecurity() {
+            const cost = gameState.player.baseSecurity * 40;
+            const wood = gameState.backpack.filter(i => i.ad === 'Kuru Odun').reduce((s, i) => s + (i.adet || 1), 0);
+            if (gameState.player.gold < cost || wood < 3) {
+                return showToast(`Gereken: ${cost} Altın ve 3 Kuru Odun (Çantada).`, 'error');
+            }
+            gameState.player.gold -= cost;
+            removeItemFromBackpack('Kuru Odun', 3);
+            gameState.player.baseSecurity += 1;
+            showToast(`Üs Güvenliği Seviye ${gameState.player.baseSecurity} oldu!`, 'success');
+            saveGame(); renderAll();
+        }
+
+        function gainMainXp(amount) {
+            const p = gameState.player;
+            p.xp += amount;
+            while (p.xp >= p.maxXp) {
+                p.xp -= p.maxXp;
+                p.level += 1;
+                p.maxXp = Math.floor(p.maxXp * 1.45);
+                p.maxHp += 15; p.hp = p.maxHp;
+                p.maxEnergy += 10; p.energy = p.maxEnergy;
+                showToast(`Seviye Atladın! (Seviye ${p.level})`, 'success');
+            }
+        }
+
+        function gainProfXp(key, amount) {
+            const prof = gameState.professions[key];
+            if (!prof) return;
+            prof.xp += amount;
+            while (prof.xp >= prof.maxXp) {
+                prof.xp -= prof.maxXp;
+                prof.seviye += 1;
+                prof.maxXp = Math.floor(prof.maxXp * 1.4);
+                showToast(`${prof.ad} Seviye ${prof.seviye} oldu!`, 'success');
+            }
+        }
+
+        // ==========================================
+        // 10. GEMINI API ENTEGRASYONU (DINAMİK MOTOR)
+        // ==========================================
+        async function sendActionToAI(actionText, profKey = null, silentPlayerMsg = false) {
+            const trimmed = actionText.trim();
+            if (!trimmed || isAiBusy) return;
+            if (!settings.apiKey) {
+                openSettingsModal();
+                return showToast('Devam etmek için Gemini API anahtarını gir.', 'warn');
+            }
+
+            isAiBusy = true;
+            document.getElementById('ai-loading').classList.remove('hidden');
+            document.getElementById('btn-send-action').disabled = true;
+
+            if (!silentPlayerMsg) {
+                gameState.story.push({ role: 'player', text: trimmed });
+                renderStory();
+            }
+
+            // Gizli zar at (Oyuncuya asla gösterilmez)
+            const hiddenRoll = rollHiddenDice(profKey);
+
+            // Eylem bazlı açlık/susuzluk tüketimi
+            gameState.player.hunger = Math.max(0, gameState.player.hunger - 4);
+            gameState.player.thirst = Math.max(0, gameState.player.thirst - 5);
+
+            const sysPrompt = `Sen "Issız Ada Kronikleri" adlı, kendi kendini yavaşça güncelleyen ve genişleten bir hayatta kalma RPG oyununun Oyun Yöneticisisin.
+TEMEL KURALLAR:
+1. %100 atmosferik, akıcı Türkçe yaz (1-2 paragraf). Zar sonucunu ASLA metinde sayı olarak söyleme; sadece hikayeye yansıt.
+2. TÜR VE MANTIK KİLİDİ: Adada mahsur kalma temasına sadık kal. Olay örgüsü mantıklı zemin hazırlamadıkça alakasız tür sıçramaları yapma.
+3. YAVAŞ VE KAZANILMIŞ GÜNCELLEME: Her turda yeni mekanik/tarif verme. Yalnızca oyuncunun gelişimi, keşfi veya yaratıcı denemesi (serbest icat) gerektirdiğinde yeni tarif, meslek, harita konumu, dinamik gösterge veya Codex kaydı ekle.
+4. EŞYA KURALLARI: Oyuncu seviyesi ${gameState.player.level}. En fazla seviye ${gameState.player.level + 5} eşya düşebilir. Nadirlik: siradan (0 stat), yaygin (1 stat), nadir (2 stat), destansi (3 stat), efsanevi (3+ özel).
+5. SAVAŞ: Rutin ufak tehlikeleri metinde çözüp can düşür. Sadece önemli/kritik düşmanlarda "kritik_savas" alanını doldur.
+6. SADECE geçerli JSON döndür.`;
+
+            const userPrompt = `DURUM:
+Seviye:${gameState.player.level}, Can:${gameState.player.hp}/${gameState.player.maxHp}, Enerji:${gameState.player.energy}, Açlık:${gameState.player.hunger}, Su:${gameState.player.thirst}, Altın:${gameState.player.gold}, Hava:${gameState.weather}, ÜsGüvenliği:Sv.${gameState.player.baseSecurity}, Konum:${gameState.player.location}.
+Çanta: ${gameState.backpack.map(i => `${i.ad}(x${i.adet||1})`).join(', ') || 'Boş'}.
+Meslekler: ${Object.values(gameState.professions).map(p => `${p.ad} Sv.${p.seviye}`).join(', ')}.
+Son Hikaye: ${gameState.story.slice(-4, -1).map(s => s.text).join(' | ')}
+
+OYUNCU HAMLESİ: "${trimmed}"
+GİZLİ ZAR SONUCU (Oyuncuya söyleme): ${hiddenRoll.outcome} (Toplam:${hiddenRoll.total})`;
+
+            const payload = {
+                contents: [{ parts: [{ text: userPrompt }] }],
+                systemInstruction: { parts: [{ text: sysPrompt }] },
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: {
+                        type: "OBJECT",
+                        properties: {
+                            hikaye: { type: "STRING" },
+                            degisimler: {
+                                type: "OBJECT",
+                                properties: {
+                                    can: { type: "INTEGER" },
+                                    enerji: { type: "INTEGER" },
+                                    altin: { type: "INTEGER" },
+                                    xp: { type: "INTEGER" }
+                                }
+                            },
+                            hava_durumu: { type: "STRING" },
+                            eklenen_esyalar: {
+                                type: "ARRAY",
+                                items: {
+                                    type: "OBJECT",
+                                    properties: {
+                                        ad: { type: "STRING" },
+                                        tur: { type: "STRING", enum: ["silah", "zirh", "canta", "alet", "tuketilebilir", "kaynak"] },
+                                        nadirlik: { type: "STRING", enum: ["siradan", "yaygin", "nadir", "destansi", "efsanevi"] },
+                                        seviye: { type: "INTEGER" },
+                                        adet: { type: "INTEGER" },
+                                        aciklama: { type: "STRING" }
+                                    }
+                                }
+                            },
+                            yeni_tarif: {
+                                type: "OBJECT",
+                                properties: {
+                                    ad: { type: "STRING" },
+                                    sureSn: { type: "INTEGER" },
+                                    malzeme_adi: { type: "STRING" },
+                                    malzeme_adet: { type: "INTEGER" },
+                                    aciklama: { type: "STRING" }
+                                }
+                            },
+                            yeni_konum: {
+                                type: "OBJECT",
+                                properties: {
+                                    ad: { type: "STRING" },
+                                    sureDk: { type: "INTEGER" },
+                                    aciklama: { type: "STRING" }
+                                }
+                            },
+                            yeni_codex: {
+                                type: "OBJECT",
+                                properties: {
+                                    baslik: { type: "STRING" },
+                                    kategori: { type: "STRING" },
+                                    icerik: { type: "STRING" }
+                                }
+                            },
+                            kritik_savas: {
+                                type: "OBJECT",
+                                properties: {
+                                    dusman_adi: { type: "STRING" },
+                                    can: { type: "INTEGER" },
+                                    hasar: { type: "INTEGER" }
+                                }
+                            },
+                            hizli_aksiyonlar: { type: "ARRAY", items: { type: "STRING" } }
+                        },
+                        required: ["hikaye", "hizli_aksiyonlar"]
+                    }
+                }
+            };
+
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${settings.model || 'gemini-3-flash-preview'}:generateContent?key=${encodeURIComponent(settings.apiKey)}`;
+
+            try {
+                let data = null;
+                let delay = 1000;
+                for (let attempt = 0; attempt < 3; attempt++) {
+                    const res = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    if (res.ok) { data = await res.json(); break; }
+                    if (res.status === 429 || res.status >= 500) {
+                        await new Promise(r => setTimeout(r, delay));
+                        delay *= 2;
+                    } else {
+                        throw new Error(`API Hatası (${res.status})`);
+                    }
+                }
+                const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+                if (!text) throw new Error('Boş yanıt');
+                applyAiResponse(JSON.parse(text));
+            } catch (err) {
+                showToast('Yapay zeka yanıt vermedi. API anahtarını kontrol et.', 'error');
+            } finally {
+                isAiBusy = false;
+                document.getElementById('ai-loading').classList.add('hidden');
+                document.getElementById('btn-send-action').disabled = false;
+                if (!isTouchDevice && settings.desktopAutofocus) {
+                    document.getElementById('action-input').focus();
+                }
+            }
+        }
+
+        function applyAiResponse(res) {
+            const p = gameState.player;
+            if (res.degisimler) {
+                if (res.degisimler.can) p.hp = Math.max(0, Math.min(p.maxHp, p.hp + res.degisimler.can));
+                if (res.degisimler.enerji) p.energy = Math.max(0, Math.min(p.maxEnergy, p.energy + res.degisimler.enerji));
+                if (res.degisimler.altin) p.gold = Math.max(0, p.gold + res.degisimler.altin);
+                if (res.degisimler.xp > 0) gainMainXp(res.degisimler.xp);
+            }
+            if (res.hava_durumu && ['Güneşli', 'Yağmurlu', 'Fırtınalı', 'Sisli'].includes(res.hava_durumu)) {
+                gameState.weather = res.hava_durumu;
+            }
+            if (Array.isArray(res.eklenen_esyalar)) {
+                res.eklenen_esyalar.forEach(item => {
+                    if (!item?.ad) return;
+                    // Bulunan ganimetlerin dayanıklılığı şansa bağlı
+                    const dur = Math.floor(Math.random() * 55) + 45;
+                    addItemToBackpack({ ...item, dayaniklilik: dur, maxDayaniklilik: 100 });
+                    showToast(`+${item.ad} kazanıldı`, 'success');
+                });
+            }
+            if (res.yeni_tarif?.ad) {
+                if (!gameState.recipes.some(r => r.ad === res.yeni_tarif.ad)) {
+                    gameState.recipes.push({
+                        id: 'r_' + Date.now(),
+                        ad: res.yeni_tarif.ad,
+                        meslek: 'uretim',
+                        sureSn: res.yeni_tarif.sureSn || 60,
+                        malzemeler: [{ ad: res.yeni_tarif.malzeme_adi || 'Kuru Odun', adet: res.yeni_tarif.malzeme_adet || 2 }],
+                        cikti: { ad: res.yeni_tarif.ad, tur: 'alet', nadirlik: 'yaygin', seviye: p.level, dayaniklilik: 100, maxDayaniklilik: 100, aciklama: res.yeni_tarif.aciklama || 'Özel üretim.' }
+                    });
+                    showToast(`Yeni Tarif Açıldı: ${res.yeni_tarif.ad}`, 'success');
+                }
+            }
+            if (res.yeni_konum?.ad) {
+                if (!gameState.locations.some(l => l.ad === res.yeni_konum.ad)) {
+                    gameState.locations.push({
+                        id: 'loc_' + Date.now(),
+                        ad: res.yeni_konum.ad,
+                        x: 80 + Math.floor(Math.random() * 440),
+                        y: 60 + Math.floor(Math.random() * 220),
+                        sureDk: res.yeni_konum.sureDk || 25,
+                        tur: 'kesif',
+                        aciklama: res.yeni_konum.aciklama || 'Keşfedilen yeni bölge.'
+                    });
+                    showToast(`Haritaya Yeni Konum Eklendi: ${res.yeni_konum.ad}`, 'info');
+                }
+            }
+            if (res.yeni_codex?.baslik) {
+                if (!gameState.codex.some(c => c.baslik === res.yeni_codex.baslik)) {
+                    gameState.codex.unshift(res.yeni_codex);
+                    showToast(`Codex Güncellendi: ${res.yeni_codex.baslik}`, 'info');
+                }
+            }
+            if (Array.isArray(res.hizli_aksiyonlar) && res.hizli_aksiyonlar.length > 0) {
+                gameState.quickActions = res.hizli_aksiyonlar.slice(0, 3);
+            }
+
+            gameState.story.push({ role: 'gm', text: res.hikaye || '...' });
+
+            if (p.hp <= 0) {
+                handleKnockout();
+            } else if (res.kritik_savas?.dusman_adi) {
+                startTurnBasedCombat(res.kritik_savas.dusman_adi, res.kritik_savas.can || 50, res.kritik_savas.hasar || 12);
+            }
+
+            saveGame(); renderAll();
+        }
+
+        // ==========================================
+        // 11. ARAYÜZ ÇİZİM FONKSİYONLARI (RENDER)
+        // ==========================================
+        function renderAll() {
+            const p = gameState.player;
+            document.getElementById('api-warning-banner').classList.toggle('hidden', !!settings.apiKey);
+
+            document.getElementById('top-location').textContent = p.location;
+            document.getElementById('top-weather').textContent = gameState.weather;
+            document.getElementById('stat-lvl').textContent = p.level;
+            document.getElementById('stat-xp-text').textContent = `${p.xp}/${p.maxXp}`;
+            document.getElementById('bar-xp').style.width = `${Math.min(100, (p.xp / p.maxXp) * 100)}%`;
+            document.getElementById('stat-hp').textContent = `${p.hp}/${p.maxHp}`;
+            document.getElementById('bar-hp').style.width = `${Math.min(100, (p.hp / p.maxHp) * 100)}%`;
+            document.getElementById('stat-energy').textContent = `${p.energy}/${p.maxEnergy}`;
+            document.getElementById('bar-energy').style.width = `${Math.min(100, (p.energy / p.maxEnergy) * 100)}%`;
+            document.getElementById('stat-hunger').textContent = `${p.hunger}%`;
+            document.getElementById('bar-hunger').style.width = `${p.hunger}%`;
+            document.getElementById('stat-thirst').textContent = `${p.thirst}%`;
+            document.getElementById('bar-thirst').style.width = `${p.thirst}%`;
+            document.getElementById('stat-gold').textContent = p.gold;
+
+            // Üs Güvenliği vs Karakter Seviyesi Uyarısı
+            const secBadge = document.getElementById('base-security-badge');
+            document.getElementById('base-security-text').textContent = `Üs Sv.${p.baseSecurity}`;
+            if (p.level > p.baseSecurity + 2) {
+                secBadge.className = 'px-2 py-1 rounded-lg text-[11px] font-semibold border bg-red-950/80 border-red-600 text-red-300 flex items-center gap-1';
+            } else {
+                secBadge.className = 'px-2 py-1 rounded-lg text-[11px] font-semibold border bg-emerald-950/60 border-emerald-700 text-emerald-300 flex items-center gap-1';
+            }
+
+            renderStory();
+            renderQuickActions();
+            renderPassiveTasks();
+            renderDynamicTrackers();
+            renderInventory();
+            renderRecipes();
+            renderMap();
+            renderProfessionsAndCodex();
+            lucide.createIcons();
+        }
+
+        function renderStory() {
+            const log = document.getElementById('story-log');
+            log.innerHTML = '';
+            gameState.story.forEach(entry => {
+                const div = document.createElement('div');
+                div.className = 'animate-fade';
+                if (entry.role === 'player') {
+                    div.innerHTML = `<div class="flex justify-end"><div class="max-w-[85%] bg-amber-950/50 border border-amber-700/50 rounded-2xl rounded-tr-sm px-3.5 py-2 text-sm text-amber-100">${entry.text}</div></div>`;
+                } else {
+                    const ps = entry.text.split('\n').filter(Boolean).map(t => `<p class="mb-2 last:mb-0">${t}</p>`).join('');
+                    div.innerHTML = `<div class="bg-card/80 border border-borderDark rounded-2xl rounded-tl-sm p-3.5 sm:p-4 text-sm text-slate-200 leading-relaxed">${ps}</div>`;
+                }
+                log.appendChild(div);
+            });
+            log.scrollTop = log.scrollHeight;
+        }
+
+        function renderQuickActions() {
+            const el = document.getElementById('quick-actions');
+            el.innerHTML = '';
+            gameState.quickActions.forEach(act => {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'px-2.5 py-1.5 rounded-lg bg-abyss hover:bg-slate-800 border border-borderDark hover:border-amber-500/60 text-xs text-slate-300 text-left transition';
+                b.textContent = act;
+                b.onclick = () => sendActionToAI(act);
+                el.appendChild(b);
+            });
+        }
+
+        function renderPassiveTasks() {
+            const el = document.getElementById('passive-tasks-list');
+            document.getElementById('passive-count').textContent = `${gameState.passiveTasks.length} aktif`;
+            if (gameState.passiveTasks.length === 0) {
+                el.innerHTML = '<div class="text-slate-500 italic">Arka planda çalışan iş yok.</div>';
+                return;
+            }
+            const now = Date.now();
+            el.innerHTML = gameState.passiveTasks.map(pt => `
+                <div class="bg-card border border-borderDark rounded-lg p-2 flex justify-between items-center">
+                    <span class="text-slate-200">${pt.title}</span>
+                    <span class="font-mono text-teal-300">${formatDuration(Math.max(0, pt.endAt - now))}</span>
+                </div>
+            `).join('');
+        }
+
+        function renderDynamicTrackers() {
+            const el = document.getElementById('dynamic-trackers-list');
+            el.innerHTML = gameState.dynamicTrackers.map(t => `
+                <div class="bg-card border border-borderDark rounded-lg p-2 flex justify-between">
+                    <span class="text-slate-400">${t.ad}</span>
+                    <span class="font-semibold text-amber-300">${t.deger}</span>
+                </div>
+            `).join('');
+        }
+
+        function renderInventory() {
+            const slots = [
+                { key: 'silah', label: 'Silah', icon: 'sword' },
+                { key: 'zirh', label: 'Zırh', icon: 'shield' },
+                { key: 'canta', label: 'Çanta', icon: 'backpack' },
+                { key: 'alet', label: 'Alet', icon: 'wrench' }
+            ];
+            document.getElementById('equipped-slots').innerHTML = slots.map(s => {
+                const eq = gameState.equipped[s.key];
+                const rCls = eq ? `rarity-${eq.nadirlik || 'siradan'}` : 'border-borderDark';
+                return `
+                    <div class="bg-card border ${rCls} rounded-xl p-2.5 flex flex-col gap-1">
+                        <div class="flex items-center justify-between text-[10px] text-slate-400 uppercase">
+                            <span class="flex items-center gap-1"><i data-lucide="${s.icon}" class="w-3 h-3"></i>${s.label}</span>
+                            ${eq ? `<span>Sv.${eq.seviye||1}</span>` : ''}
+                        </div>
+                        <div class="text-xs font-semibold text-slate-100 truncate">${eq ? eq.ad : 'Boş'}</div>
+                        ${eq ? `
+                            <div class="w-full h-1 bg-abyss rounded-full overflow-hidden mt-1">
+                                <div class="h-full ${eq.dayaniklilik < 25 ? 'bg-red-500' : 'bg-emerald-500'}" style="width:${eq.dayaniklilik}%"></div>
+                            </div>
+                        ` : ''}
+                    </div>
+                `;
+            }).join('');
+
+            document.getElementById('bag-count').textContent = gameState.backpack.length;
+            document.getElementById('bag-cap').textContent = gameState.player.bagCapacity;
+            document.getElementById('storage-count').textContent = gameState.storage.length;
+            document.getElementById('storage-cap').textContent = gameState.player.storageCapacity;
+            document.getElementById('storage-upgrade-cost').textContent = gameState.player.storageCapacity * 2;
+
+            document.getElementById('backpack-list').innerHTML = gameState.backpack.length === 0
+                ? '<div class="text-xs text-slate-500 text-center py-6">Çantan boş.</div>'
+                : gameState.backpack.map((item, idx) => `
+                    <div class="bg-card border rarity-${item.nadirlik || 'siradan'} rounded-xl p-2.5 flex items-center justify-between gap-2">
+                        <div class="min-w-0">
+                            <div class="text-xs font-semibold text-slate-100 truncate">${item.ad} ${item.adet > 1 ? `x${item.adet}` : ''} <span class="text-[10px] text-slate-400">(Sv.${item.seviye||1})</span></div>
+                            <div class="text-[11px] text-slate-400 truncate">${item.aciklama || ''}</div>
+                        </div>
+                        <div class="flex items-center gap-1 shrink-0">
+                            ${item.tur === 'tuketilebilir' ? `<button onclick="useBackpackItem(${idx})" class="px-2 py-1 rounded-lg bg-emerald-700 text-white text-[11px] font-semibold">Kullan</button>` : ''}
+                            ${['silah','zirh','canta','alet'].includes(item.tur) ? `<button onclick="equipBackpackItem(${idx})" class="px-2 py-1 rounded-lg bg-amber-700 text-white text-[11px] font-semibold">Kuşan</button>` : ''}
+                            <button onclick="moveToStorage(${idx})" title="Depoya Aktar" class="px-2 py-1 rounded-lg bg-abyss border border-borderDark text-teal-300 text-[11px]">Depola</button>
+                        </div>
+                    </div>
+                `).join('');
+
+            document.getElementById('storage-list').innerHTML = gameState.storage.length === 0
+                ? '<div class="text-xs text-slate-500 text-center py-6">Üs sandığı boş.</div>'
+                : gameState.storage.map((item, idx) => `
+                    <div class="bg-card border rarity-${item.nadirlik || 'siradan'} rounded-xl p-2.5 flex items-center justify-between gap-2">
+                        <div class="min-w-0">
+                            <div class="text-xs font-semibold text-slate-100 truncate">${item.ad} ${item.adet > 1 ? `x${item.adet}` : ''}</div>
+                            <div class="text-[11px] text-slate-400 truncate">${item.aciklama || ''}</div>
+                        </div>
+                        <button onclick="moveToBackpack(${idx})" class="px-2 py-1 rounded-lg bg-abyss border border-borderDark text-amber-300 text-[11px] shrink-0">Al</button>
+                    </div>
+                `).join('');
+        }
+
+        function renderRecipes() {
+            document.getElementById('craft-base-sec').textContent = `Sv.${gameState.player.baseSecurity}`;
+            document.getElementById('base-sec-cost').textContent = gameState.player.baseSecurity * 40;
+            document.getElementById('recipes-list').innerHTML = gameState.recipes.map(r => `
+                <div class="bg-card border border-borderDark rounded-xl p-3 flex items-center justify-between gap-2">
+                    <div>
+                        <div class="text-xs font-semibold text-slate-100">${r.ad} <span class="text-[10px] text-amber-400">(${r.sureSn} sn)</span></div>
+                        <div class="text-[11px] text-slate-400 mt-0.5">Gereken: ${r.malzemeler.map(m => `${m.adet}x ${m.ad}`).join(', ')}</div>
+                    </div>
+                    <button onclick="startCraft('${r.id}')" class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold shrink-0">Üret</button>
+                </div>
+            `).join('');
+        }
+
+        function renderMap() {
+            const svg = document.getElementById('island-map-svg');
+            let lines = '', nodes = '';
+            const base = gameState.locations[0];
+
+            gameState.locations.forEach((loc, i) => {
+                if (i > 0) {
+                    lines += `<line x1="${base.x}" y1="${base.y}" x2="${loc.x}" y2="${loc.y}" stroke="#263445" stroke-width="2" stroke-dasharray="4 4"/>`;
+                }
+                const fill = loc.tur === 'us' ? '#d97706' : '#0d9488';
+                nodes += `
+                    <g class="cursor-pointer" onclick="showToast('${loc.ad} (${loc.sureDk} dk)', 'info')">
+                        <circle cx="${loc.x}" cy="${loc.y}" r="10" fill="${fill}" stroke="#e2e8f0" stroke-width="2"/>
+                        <text x="${loc.x}" y="${loc.y + 24}" text-anchor="middle" fill="#cbd5e1" font-size="11" font-weight="600">${loc.ad}</text>
+                    </g>
+                `;
+            });
+
+            if (gameState.droppedBag) {
+                const db = gameState.droppedBag;
+                lines += `<line x1="${base.x}" y1="${base.y}" x2="${db.x}" y2="${db.y}" stroke="#ef4444" stroke-width="2" stroke-dasharray="3 3"/>`;
+                nodes += `
+                    <g class="cursor-pointer" onclick="startCorpseRun()">
+                        <circle cx="${db.x}" cy="${db.y}" r="11" fill="#dc2626" stroke="#fca5a5" stroke-width="2"/>
+                        <text x="${db.x}" y="${db.y + 24}" text-anchor="middle" fill="#fca5a5" font-size="11" font-weight="700">Kayıp Çanta (Geri Al)</text>
+                    </g>
+                `;
+            }
+
+            svg.innerHTML = lines + nodes;
+
+            document.getElementById('locations-list').innerHTML = gameState.locations.map(l => `
+                <div class="bg-card border border-borderDark rounded-xl p-2.5 flex justify-between items-center text-xs">
+                    <div>
+                        <div class="font-semibold text-slate-100">${l.ad}</div>
+                        <div class="text-[11px] text-slate-400">${l.sureDk === 0 ? 'Merkez' : `${l.sureDk} dk mesafe`}</div>
+                    </div>
+                </div>
+            `).join('');
+
+            const expEl = document.getElementById('expedition-log-list');
+            expEl.innerHTML = gameState.expeditionLogs.length === 0
+                ? '<div class="text-slate-500 italic">Henüz tamamlanmış bir keşif yok.</div>'
+                : gameState.expeditionLogs.map(e => `<div class="bg-card border border-borderDark rounded-lg p-2.5"><span class="text-amber-400 font-mono">[${e.tarih}]</span> ${e.metin}</div>`).join('');
+        }
+
+        function renderProfessionsAndCodex() {
+            document.getElementById('professions-list').innerHTML = Object.values(gameState.professions).map(p => `
+                <div class="bg-card border border-borderDark rounded-xl p-3 space-y-1.5">
+                    <div class="flex justify-between text-xs font-semibold">
+                        <span class="text-slate-100">${p.ad}</span>
+                        <span class="text-amber-400">Seviye ${p.seviye} (${p.xp}/${p.maxXp} XP)</span>
+                    </div>
+                    <div class="w-full h-1.5 bg-abyss rounded-full overflow-hidden">
+                        <div class="h-full bg-amber-500" style="width:${Math.min(100, (p.xp/p.maxXp)*100)}%"></div>
+                    </div>
+                    <div class="flex flex-wrap gap-1 pt-1">
+                        ${p.yetenekler.map(y => `<span class="px-2 py-0.5 rounded bg-abyss border border-borderDark text-[10px] text-teal-300">${y}</span>`).join('')}
+                    </div>
+                </div>
+            `).join('');
+
+            document.getElementById('codex-list').innerHTML = gameState.codex.map(c => `
+                <div class="bg-card border border-borderDark rounded-xl p-3">
+                    <div class="flex justify-between items-center mb-1">
+                        <span class="text-xs font-bold text-teal-300">${c.baslik}</span>
+                        <span class="text-[10px] px-2 py-0.5 rounded bg-abyss text-slate-400">${c.kategori}</span>
+                    </div>
+                    <p class="text-xs text-slate-300 leading-relaxed">${c.icerik}</p>
+                </div>
+            `).join('');
+        }
+
+        function renderCombatModal() {
+            const c = gameState.combat;
+            if (!c) return;
+            document.getElementById('combat-enemy-name').textContent = c.name;
+            document.getElementById('combat-enemy-hp-text').textContent = `HP: ${c.hp}/${c.maxHp}`;
+            document.getElementById('combat-enemy-hp-bar').style.width = `${(c.hp / c.maxHp) * 100}%`;
+            const logEl = document.getElementById('combat-log');
+            logEl.innerHTML = c.log.map(l => `<div>• ${l}</div>`).join('');
+            logEl.scrollTop = logEl.scrollHeight;
+        }
+
+        // ==========================================
+        // 12. SEKMELER, AYARLAR & YEDEKLEME
+        // ==========================================
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-panel').forEach(p => { p.classList.add('hidden'); p.classList.remove('flex', 'grid'); });
+            const target = document.getElementById('tab-' + tabId);
+            target.classList.remove('hidden');
+            target.classList.add(tabId === 'envanter' ? 'flex' : 'grid');
+
+            document.querySelectorAll('.nav-tab').forEach(btn => {
+                const active = btn.dataset.tab === tabId;
+                btn.classList.toggle('border-amber-500', active);
+                btn.classList.toggle('text-amber-400', active);
+                btn.classList.toggle('border-transparent', !active);
+                btn.classList.toggle('text-slate-400', !active);
+            });
+        }
+
+        document.querySelectorAll('.nav-tab').forEach(btn => {
+            btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+        });
+
+        function openSettingsModal() {
+            document.getElementById('set-api-key').value = settings.apiKey || '';
+            document.getElementById('set-model').value = settings.model || 'gemini-3-flash-preview';
+            document.getElementById('set-fb-url').value = settings.fbUrl || '';
+            document.getElementById('set-fb-slot').value = settings.fbSlot || '';
+            document.getElementById('set-ntfy-topic').value = settings.ntfyTopic || '';
+            document.getElementById('set-desktop-autofocus').checked = !!settings.desktopAutofocus;
+            document.getElementById('modal-settings').classList.remove('hidden');
+        }
+        function closeSettingsModal() { document.getElementById('modal-settings').classList.add('hidden'); }
+
+        function saveSettings() {
+            settings = {
+                apiKey: document.getElementById('set-api-key').value.trim(),
+                model: document.getElementById('set-model').value.trim() || 'gemini-3-flash-preview',
+                fbUrl: document.getElementById('set-fb-url').value.trim(),
+                fbSlot: document.getElementById('set-fb-slot').value.trim(),
+                ntfyTopic: document.getElementById('set-ntfy-topic').value.trim(),
+                desktopAutofocus: document.getElementById('set-desktop-autofocus').checked
+            };
+            localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+            closeSettingsModal();
+            showToast('Ayarlar bu cihaza güvenle kaydedildi.', 'success');
+            renderAll();
+            if (settings.fbUrl && settings.fbSlot) pullFromFirebase(false);
+        }
+
+        function exportSaveToClipboard() {
+            const ta = document.createElement('textarea');
+            ta.value = JSON.stringify(gameState);
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+            showToast('Kayıt kodu panoya kopyalandı!', 'success');
+        }
+
+        function openImportModal() {
+            closeSettingsModal();
+            document.getElementById('import-json-text').value = '';
+            document.getElementById('modal-import').classList.remove('hidden');
+        }
+
+        function importSaveFromText() {
+            try {
+                const parsed = JSON.parse(document.getElementById('import-json-text').value.trim());
+                if (!parsed.player) throw new Error('Geçersiz kayıt');
+                gameState = parsed;
+                saveGame();
+                document.getElementById('modal-import').classList.add('hidden');
+                showToast('Kayıt başarıyla yüklendi!', 'success');
+                renderAll();
+            } catch {
+                showToast('Geçersiz JSON kayıt kodu!', 'error');
+            }
+        }
+
+        function confirmResetGame() {
+            gameState = createInitialState();
+            saveGame();
+            closeSettingsModal();
+            showToast('Oyun sıfırlandı, yeni macera başladı.', 'warn');
+            renderAll();
+        }
+
+        // ==========================================
+        // 13. OLAY DİNLEYİCİLERİ VE BAŞLATMA
+        // ==========================================
+        document.getElementById('btn-open-settings').addEventListener('click', openSettingsModal);
+        document.getElementById('btn-cloud-sync').addEventListener('click', () => pullFromFirebase(true));
+
+        document.getElementById('action-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const inp = document.getElementById('action-input');
+            const val = inp.value.trim();
+            if (!val) return;
+            inp.value = '';
+            // Mobilde klavyeyi kapat
+            if (isTouchDevice) inp.blur();
+            sendActionToAI(val);
+        });
+
+        window.onload = function() {
+            renderAll();
+            if (settings.fbUrl && settings.fbSlot) pullFromFirebase(false);
+            setInterval(tickTimers, 1000);
+        };
+    </script>
+</body>
+</html>
