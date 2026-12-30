@@ -951,8 +951,21 @@
                     showToast(`${task.title} bitti! (+12 XP, +15 ${profName} XP)`, 'success');
                 }
             } else if (task.type === 'travel') {
-                gameState.player.location = task.payload.ad;
-                showToast(`${task.payload.ad} konumuna ulaştın!`, 'success');
+                const loc = task.payload;
+                gameState.player.location = loc.ad;
+                showToast(`${loc.ad} konumuna ulaştın!`, 'success');
+
+                // Tek kullanımlık ganimet yeriyse haritadan sil
+                if (loc.tekKullanimlik) {
+                    gameState.locations = gameState.locations.filter(l => l.id !== loc.id);
+                    showToast(`${loc.ad} temizlendi ve haritadan kaldırıldı.`, 'info');
+                }
+
+                // Üs dışındaki özel bir yere varıldıysa hikayeyi tetikle
+                if (loc.id !== 'base' && settings.apiKey) {
+                    const hazardNote = loc.tehlike ? ` Bölgede "${loc.tehlike}" tehlikesi var (Önerilen: ${loc.onerilenEkipman || 'Yok'}).` : '';
+                    sendActionToAI(`${loc.ad} konumuna ulaştım.${hazardNote} Burada beni ne karşılıyor?`, null, true);
+                }
             } else if (task.type === 'corpse_run') {
                 if (gameState.droppedBag) {
                     gameState.droppedBag.items.forEach(i => addItemToBackpack(i));
@@ -1438,7 +1451,7 @@
 TEMEL KURALLAR:
 1. %100 atmosferik, akıcı Türkçe yaz (1-2 paragraf). Zar sonucunu ASLA metinde sayı olarak söyleme; sadece hikayeye yansıt.
 2. TÜR VE MANTIK KİLİDİ: Adada mahsur kalma temasına sadık kal. Olay örgüsü mantıklı zemin hazırlamadıkça alakasız tür sıçramaları yapma.
-3. YAVAŞ VE KAZANILMIŞ GÜNCELLEME: Her turda yeni mekanik/tarif verme. Yalnızca oyuncunun gelişimi, keşfi veya yaratıcı denemesi (serbest icat) gerektirdiğinde yeni tarif, meslek, harita konumu, dinamik gösterge veya Codex kaydı ekle.
+3. YAVAŞ VE KAZANILMIŞ GÜNCELLEME: Her turda yeni mekanik/tarif verme. Yalnızca oyuncunun gelişimi, keşfi veya yaratıcı denemesi (serbest icat) gerektirdiğinde yeni tarif, meslek, harita konumu, dinamik gösterge veya Codex kaydı ekle. Haritaya sadece gerçekten özel yerleri (tüccar, kasaba, kilitli/tehlikeli kalıntı, yüksek ganimetli tek seferlik mekan) ekle; gerekiyorsa minSeviye, gerekliEsya, tehlike, onerilenEkipman ve tekKullanimlik alanlarını doldur.
 4. EŞYA KURALLARI: Oyuncu seviyesi ${gameState.player.level}. En fazla seviye ${gameState.player.level + 5} eşya düşebilir. Nadirlik: siradan (0 stat), yaygin (1 stat), nadir (2 stat), destansi (3 stat), efsanevi (3+ özel).
 5. SAVAŞ: Rutin ufak tehlikeleri metinde çözüp can düşür. Sadece önemli/kritik düşmanlarda "kritik_savas" alanını doldur.
 6. SADECE geçerli JSON döndür.`;
@@ -1500,6 +1513,12 @@ GİZLİ ZAR SONUCU (Oyuncuya söyleme): ${hiddenRoll.outcome} (Toplam:${hiddenRo
                                 properties: {
                                     ad: { type: "STRING" },
                                     sureDk: { type: "INTEGER" },
+                                    tur: { type: "STRING", enum: ["kasaba", "tuccar", "ganimet", "gizem", "tehlike"] },
+                                    minSeviye: { type: "INTEGER" },
+                                    gerekliEsya: { type: "STRING" },
+                                    tehlike: { type: "STRING" },
+                                    onerilenEkipman: { type: "STRING" },
+                                    tekKullanimlik: { type: "BOOLEAN" },
                                     aciklama: { type: "STRING" }
                                 }
                             },
@@ -1598,13 +1617,18 @@ GİZLİ ZAR SONUCU (Oyuncuya söyleme): ${hiddenRoll.outcome} (Toplam:${hiddenRo
                     gameState.locations.push({
                         id: 'loc_' + Date.now(),
                         ad: res.yeni_konum.ad,
-                        x: 80 + Math.floor(Math.random() * 440),
-                        y: 60 + Math.floor(Math.random() * 220),
+                        x: 120 + Math.floor(Math.random() * 360),
+                        y: 60 + Math.floor(Math.random() * 145), // Gri ada sınırları içinde kalır
                         sureDk: res.yeni_konum.sureDk || 25,
-                        tur: 'kesif',
-                        aciklama: res.yeni_konum.aciklama || 'Keşfedilen yeni bölge.'
+                        tur: res.yeni_konum.tur || 'gizem',
+                        minSeviye: res.yeni_konum.minSeviye || 1,
+                        gerekliEsya: res.yeni_konum.gerekliEsya || '',
+                        tehlike: res.yeni_konum.tehlike || '',
+                        onerilenEkipman: res.yeni_konum.onerilenEkipman || '',
+                        tekKullanimlik: !!res.yeni_konum.tekKullanimlik,
+                        aciklama: res.yeni_konum.aciklama || 'Keşfedilen özel bölge.'
                     });
-                    showToast(`Haritaya Yeni Konum Eklendi: ${res.yeni_konum.ad}`, 'info');
+                    showToast(`Haritaya Özel Konum Eklendi: ${res.yeni_konum.ad}`, 'info');
                 }
             }
             if (res.yeni_codex?.baslik) {
@@ -1824,11 +1848,32 @@ GİZLİ ZAR SONUCU (Oyuncuya söyleme): ${hiddenRoll.outcome} (Toplam:${hiddenRo
             `).join('');
         }
 
+        function hasRequiredItem(reqName) {
+            if (!reqName) return true;
+            const target = reqName.toLowerCase();
+            const inBag = gameState.backpack.some(i => i.ad.toLowerCase().includes(target));
+            const inEq = Object.values(gameState.equipped).some(e => e && e.ad.toLowerCase().includes(target));
+            return inBag || inEq;
+        }
+
         function travelToLocation(locId) {
             if (gameState.activeTask) return showToast('Önce mevcut aktif işini bitirmelisin!', 'warn');
             const loc = gameState.locations.find(l => l.id === locId);
             if (!loc) return;
             if (gameState.player.location === loc.ad) return showToast(`Zaten ${loc.ad} konumundasın.`, 'info');
+
+            // Seviye Kilidi Kontrolü
+            if (loc.minSeviye && gameState.player.level < loc.minSeviye) {
+                return showToast(`Bu bölgeye girmek için Seviye ${loc.minSeviye} olmalısın!`, 'error');
+            }
+            // Gerekli Alet/Eşya Kontrolü
+            if (loc.gerekliEsya && !hasRequiredItem(loc.gerekliEsya)) {
+                return showToast(`Buraya girmek için üstünde "${loc.gerekliEsya}" bulunmalı!`, 'error');
+            }
+
+            if (loc.tehlike) {
+                showToast(`Dikkat: ${loc.tehlike} tehlikesi var!${loc.onerilenEkipman ? ` (Önerilen: ${loc.onerilenEkipman})` : ''}`, 'warn');
+            }
 
             const mins = Math.max(1, loc.sureDk || 5);
             const now = Date.now();
@@ -1846,47 +1891,71 @@ GİZLİ ZAR SONUCU (Oyuncuya söyleme): ${hiddenRoll.outcome} (Toplam:${hiddenRo
 
         function renderMap() {
             const svg = document.getElementById('island-map-svg');
+            const baseX = 300, baseY = 252; // Kıyıdaki üs konumu (sırtı denize dönük)
+            const safeRadius = 30 + Math.min(55, (gameState.player.baseSecurity || 1) * 6);
+
+            // Arka plan: Mavi Deniz + Gri Ada Silüeti + Yeşil Güvenli Bölge Halkası
+            const terrain = `
+                <rect x="0" y="0" width="600" height="340" fill="#0c2d48"/>
+                <path d="M 45,255 Q 35,165 95,95 Q 175,25 310,32 Q 465,38 525,115 Q 570,185 545,258 Q 430,278 300,262 Q 165,276 45,255 Z"
+                      fill="#334155" stroke="#475569" stroke-width="3"/>
+                <text x="300" y="320" text-anchor="middle" fill="#38bdf8" opacity="0.55" font-size="11" letter-spacing="4" font-weight="600">DENİZ</text>
+                <circle cx="${baseX}" cy="${baseY}" r="${safeRadius}" fill="rgba(16, 185, 129, 0.14)" stroke="#10b981" stroke-width="1.8" stroke-dasharray="5 3"/>
+            `;
+
             let lines = '', nodes = '';
-            const base = gameState.locations[0];
+            const typeColors = { us: '#d97706', kasaba: '#38bdf8', tuccar: '#38bdf8', ganimet: '#eab308', tehlike: '#ef4444', gizem: '#a855f7' };
 
             gameState.locations.forEach((loc, i) => {
+                const lx = loc.id === 'base' ? baseX : loc.x;
+                const ly = loc.id === 'base' ? baseY : Math.min(loc.y, 225);
                 if (i > 0) {
-                    lines += `<line x1="${base.x}" y1="${base.y}" x2="${loc.x}" y2="${loc.y}" stroke="#263445" stroke-width="2" stroke-dasharray="4 4"/>`;
+                    lines += `<line x1="${baseX}" y1="${baseY}" x2="${lx}" y2="${ly}" stroke="#64748b" stroke-width="1.5" stroke-dasharray="4 4"/>`;
                 }
                 const isHere = gameState.player.location === loc.ad;
-                const fill = isHere ? '#f59e0b' : (loc.tur === 'us' ? '#d97706' : '#0d9488');
+                const locked = (loc.minSeviye && gameState.player.level < loc.minSeviye) || (loc.gerekliEsya && !hasRequiredItem(loc.gerekliEsya));
+                const fill = locked ? '#475569' : (isHere ? '#f59e0b' : (typeColors[loc.tur] || '#0d9488'));
                 nodes += `
                     <g class="cursor-pointer" onclick="travelToLocation('${loc.id}')">
-                        <circle cx="${loc.x}" cy="${loc.y}" r="${isHere ? 12 : 10}" fill="${fill}" stroke="#e2e8f0" stroke-width="2"/>
-                        <text x="${loc.x}" y="${loc.y + 24}" text-anchor="middle" fill="#cbd5e1" font-size="11" font-weight="600">${loc.ad}</text>
+                        <circle cx="${lx}" cy="${ly}" r="${isHere ? 11 : 9}" fill="${fill}" stroke="#e2e8f0" stroke-width="2"/>
+                        <text x="${lx}" y="${ly + 22}" text-anchor="middle" fill="${locked ? '#94a3b8' : '#f1f5f9'}" font-size="11" font-weight="600">${locked ? '🔒 ' : ''}${loc.ad}</text>
                     </g>
                 `;
             });
 
             if (gameState.droppedBag) {
                 const db = gameState.droppedBag;
-                lines += `<line x1="${base.x}" y1="${base.y}" x2="${db.x}" y2="${db.y}" stroke="#ef4444" stroke-width="2" stroke-dasharray="3 3"/>`;
+                lines += `<line x1="${baseX}" y1="${baseY}" x2="${db.x}" y2="${Math.min(db.y, 225)}" stroke="#ef4444" stroke-width="2" stroke-dasharray="3 3"/>`;
                 nodes += `
                     <g class="cursor-pointer" onclick="startCorpseRun()">
-                        <circle cx="${db.x}" cy="${db.y}" r="11" fill="#dc2626" stroke="#fca5a5" stroke-width="2"/>
-                        <text x="${db.x}" y="${db.y + 24}" text-anchor="middle" fill="#fca5a5" font-size="11" font-weight="700">Kayıp Çanta (Geri Al)</text>
+                        <circle cx="${db.x}" cy="${Math.min(db.y, 225)}" r="10" fill="#dc2626" stroke="#fca5a5" stroke-width="2"/>
+                        <text x="${db.x}" y="${Math.min(db.y, 225) + 22}" text-anchor="middle" fill="#fca5a5" font-size="11" font-weight="700">Kayıp Çanta</text>
                     </g>
                 `;
             }
 
-            svg.innerHTML = lines + nodes;
+            svg.innerHTML = terrain + lines + nodes;
 
             document.getElementById('locations-list').innerHTML = gameState.locations.map(l => {
                 const isHere = gameState.player.location === l.ad;
+                const locked = (l.minSeviye && gameState.player.level < l.minSeviye) || (l.gerekliEsya && !hasRequiredItem(l.gerekliEsya));
+                const badges = [];
+                if (l.minSeviye > 1) badges.push(`<span class="px-1.5 py-0.5 rounded bg-abyss text-purple-300">Sv.${l.minSeviye}+</span>`);
+                if (l.gerekliEsya) badges.push(`<span class="px-1.5 py-0.5 rounded bg-abyss text-amber-300">Gerekli: ${l.gerekliEsya}</span>`);
+                if (l.tehlike) badges.push(`<span class="px-1.5 py-0.5 rounded bg-red-950/70 text-red-300">Tehlike: ${l.tehlike}</span>`);
+                if (l.onerilenEkipman) badges.push(`<span class="px-1.5 py-0.5 rounded bg-abyss text-teal-300">Önerilen: ${l.onerilenEkipman}</span>`);
+                if (l.tekKullanimlik) badges.push(`<span class="px-1.5 py-0.5 rounded bg-abyss text-yellow-300">Tek Seferlik</span>`);
+
                 return `
-                <div class="bg-card border ${isHere ? 'border-amber-500/60' : 'border-borderDark'} rounded-xl p-2.5 flex justify-between items-center text-xs gap-2">
-                    <div>
-                        <div class="font-semibold text-slate-100">${l.ad}</div>
-                        <div class="text-[11px] text-slate-400">${l.sureDk === 0 ? 'Merkez' : `${l.sureDk} dk mesafe`}</div>
+                <div class="bg-card border ${isHere ? 'border-amber-500/60' : 'border-borderDark'} rounded-xl p-2.5 flex justify-between items-start text-xs gap-2">
+                    <div class="space-y-1">
+                        <div class="font-semibold text-slate-100">${locked ? '🔒 ' : ''}${l.ad}</div>
+                        <div class="text-[11px] text-slate-400">${l.sureDk === 0 ? 'Merkez (Kıyı)' : `${l.sureDk} dk mesafe`}</div>
+                        ${badges.length > 0 ? `<div class="flex flex-wrap gap-1 text-[10px] pt-0.5">${badges.join('')}</div>` : ''}
                     </div>
                     ${isHere
-                        ? '<span class="px-2 py-1 rounded-lg bg-amber-950/60 text-amber-300 text-[11px] font-semibold">Buradasın</span>'
-                        : `<button onclick="travelToLocation('${l.id}')" class="px-3 py-1 rounded-lg bg-teal-700 hover:bg-teal-600 text-white text-[11px] font-semibold shrink-0">Git</button>`
+                        ? '<span class="px-2 py-1 rounded-lg bg-amber-950/60 text-amber-300 text-[11px] font-semibold shrink-0">Buradasın</span>'
+                        : `<button onclick="travelToLocation('${l.id}')" class="px-3 py-1 rounded-lg ${locked ? 'bg-slate-700 text-slate-400' : 'bg-teal-700 hover:bg-teal-600 text-white'} text-[11px] font-semibold shrink-0">${locked ? 'Kilitli' : 'Git'}</button>`
                     }
                 </div>`;
             }).join('');
