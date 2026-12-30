@@ -397,6 +397,22 @@
                         </button>
                     </div>
                 </div>
+
+                <!-- Tarla İnşası -->
+                <div class="bg-panel border border-borderDark rounded-xl p-3.5 space-y-2">
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-lime-400 flex items-center gap-1.5">
+                        <i data-lucide="sprout" class="w-4 h-4"></i> Tarla İnşası
+                    </h3>
+                    <p class="text-xs text-slate-400">
+                        Ekin ekebilmek için önce tarla kurmalısın. Her tarla aynı anda 1 pasif ekim yapmanı sağlar.
+                    </p>
+                    <div class="flex items-center justify-between text-xs bg-card p-2.5 rounded-lg border border-borderDark">
+                        <span>Tarla Sayısı: <strong id="craft-farm-plots" class="text-lime-300">0</strong></span>
+                        <button onclick="buildFarmPlot()" class="px-3 py-1.5 rounded-lg bg-lime-700 hover:bg-lime-600 text-white font-semibold text-xs transition">
+                            Tarla Kur (<span id="farm-plot-cost">4 Odun</span>)
+                        </button>
+                    </div>
+                </div>
             </div>
         </section>
 
@@ -928,11 +944,15 @@
                 };
                 const reward = rewardMap[prof];
                 if (reward) {
+                    reward.adet += (task.payload.extraYield || 0);
                     addItemToBackpack(reward);
                     showToast(`${task.title} bitti: +${reward.adet}x ${reward.ad} (+12 XP, +15 ${profName} XP)`, 'success');
                 } else {
                     showToast(`${task.title} bitti! (+12 XP, +15 ${profName} XP)`, 'success');
                 }
+            } else if (task.type === 'travel') {
+                gameState.player.location = task.payload.ad;
+                showToast(`${task.payload.ad} konumuna ulaştın!`, 'success');
             } else if (task.type === 'corpse_run') {
                 if (gameState.droppedBag) {
                     gameState.droppedBag.items.forEach(i => addItemToBackpack(i));
@@ -953,29 +973,51 @@
         // ==========================================
         // 7. TEMEL İŞLEMLER, ÜRETİM VE KEŞİF
         // ==========================================
+        function getToolBonus() {
+            const tool = gameState.equipped.alet;
+            if (!tool) return { speedSec: 0, extraYield: 0 };
+            const rSpeed = { siradan: 0, yaygin: 2, nadir: 4, destansi: 7, efsanevi: 10 };
+            const rYield = { siradan: 0, yaygin: 0, nadir: 1, destansi: 2, efsanevi: 3 };
+            const lvl = tool.seviye || 1;
+            return {
+                speedSec: lvl + (rSpeed[tool.nadirlik] || 0),
+                extraYield: (rYield[tool.nadirlik] || 0) + Math.floor(lvl / 4)
+            };
+        }
+
         function startBasicGather(prof) {
-            if (gameState.activeTask) return showToast('Şu an başka bir aktif işin sürüyor!', 'warn');
+            if (gameState.activeTask && prof !== 'tarim') return showToast('Şu an başka bir aktif işin sürüyor!', 'warn');
             if (gameState.player.energy < 10) return showToast('Enerjin çok düşük, biraz dinlen.', 'warn');
 
+            const toolBonus = getToolBonus();
+            const profLvl = gameState.professions[prof]?.seviye || 1;
+
             if (prof === 'tarim') {
-                // Pasif iş (arka planda büyür)
+                const plots = gameState.player.farmPlots || 0;
+                if (plots === 0) return showToast('Ekin ekmek için önce Üretim sekmesinden tarla kurmalısın!', 'warn');
+
+                const activeFarms = gameState.passiveTasks.filter(t => t.type === 'farm').length;
+                if (activeFarms >= plots) return showToast(`Tüm tarlaların dolu (${activeFarms}/${plots}). Hasadı bekle veya yeni tarla kur.`, 'warn');
+
                 gameState.player.energy -= 10;
                 gameState.player.hunger = Math.max(0, gameState.player.hunger - 5);
-                const endAt = Date.now() + 90 * 1000;
+                const weatherMult = gameState.weather === 'Yağmurlu' ? 0.7 : 1;
+                const growSec = Math.max(30, Math.round((90 - profLvl * 2 - toolBonus.speedSec) * weatherMult));
+
                 gameState.passiveTasks.push({
                     id: 'pt_' + Date.now(),
-                    title: 'Yabani Ekin Büyüyor',
-                    endAt,
-                    rewardItem: { ad: 'Hasat Edilmiş Yumru', tur: 'tuketilebilir', nadirlik: 'siradan', seviye: 1, adet: 2, etki: { hunger: 25 }, aciklama: 'Besleyici ada yumrusu.' }
+                    type: 'farm',
+                    title: `Tarla #${activeFarms + 1} (Ekin Büyüyor)`,
+                    endAt: Date.now() + growSec * 1000,
+                    rewardItem: { ad: 'Hasat Edilmiş Yumru', tur: 'tuketilebilir', nadirlik: 'siradan', seviye: 1, adet: 2 + toolBonus.extraYield, etki: { hunger: 25 }, aciklama: 'Tarlanda yetişen besleyici ada yumrusu.' }
                 });
                 gainProfXp('tarim', 10);
-                showToast('Ekin ekildi! (+10 Tarım XP) Arka planda büyürken başka işler yapabilirsin.', 'success');
+                showToast(`Tarlaya ekin ekildi! (${growSec} sn, +10 Tarım XP)`, 'success');
                 saveGame(); renderAll();
                 return;
             }
 
-            const profLvl = gameState.professions[prof]?.seviye || 1;
-            const durationSec = Math.max(10, Math.round(30 - profLvl * 1.5));
+            const durationSec = Math.max(6, Math.round(30 - profLvl * 1.5 - toolBonus.speedSec));
             gameState.player.energy -= 12;
             gameState.player.hunger = Math.max(0, gameState.player.hunger - 6);
             gameState.player.thirst = Math.max(0, gameState.player.thirst - 6);
@@ -986,7 +1028,7 @@
                 title: prof === 'odunculuk' ? 'Odun Toplanıyor' : 'Balık Tutuluyor',
                 startedAt: now,
                 endAt: now + durationSec * 1000,
-                payload: { prof }
+                payload: { prof, extraYield: toolBonus.extraYield }
             };
             saveGame(); renderAll();
         }
@@ -1321,6 +1363,22 @@
             removeItemFromBackpack('Kuru Odun', 3);
             gameState.player.baseSecurity += 1;
             showToast(`Üs Güvenliği Seviye ${gameState.player.baseSecurity} oldu!`, 'success');
+            saveGame(); renderAll();
+        }
+
+        function buildFarmPlot() {
+            const plots = gameState.player.farmPlots || 0;
+            const woodCost = 4 + plots * 3;
+            const goldCost = plots === 0 ? 0 : plots * 25;
+            const wood = gameState.backpack.filter(i => i.ad === 'Kuru Odun').reduce((s, i) => s + (i.adet || 1), 0);
+
+            if (wood < woodCost || gameState.player.gold < goldCost) {
+                return showToast(`Gereken: ${woodCost} Kuru Odun${goldCost > 0 ? ` ve ${goldCost} Altın` : ''} (Çantada).`, 'error');
+            }
+            removeItemFromBackpack('Kuru Odun', woodCost);
+            gameState.player.gold -= goldCost;
+            gameState.player.farmPlots = plots + 1;
+            showToast(`Yeni tarla kuruldu! (Toplam ${gameState.player.farmPlots} tarla)`, 'success');
             saveGame(); renderAll();
         }
 
@@ -1752,6 +1810,9 @@ GİZLİ ZAR SONUCU (Oyuncuya söyleme): ${hiddenRoll.outcome} (Toplam:${hiddenRo
         function renderRecipes() {
             document.getElementById('craft-base-sec').textContent = `Sv.${gameState.player.baseSecurity}`;
             document.getElementById('base-sec-cost').textContent = gameState.player.baseSecurity * 40;
+            const plots = gameState.player.farmPlots || 0;
+            document.getElementById('craft-farm-plots').textContent = plots;
+            document.getElementById('farm-plot-cost').textContent = `${4 + plots * 3} Odun${plots > 0 ? ` + ${plots * 25} Altın` : ''}`;
             document.getElementById('recipes-list').innerHTML = gameState.recipes.map(r => `
                 <div class="bg-card border border-borderDark rounded-xl p-3 flex items-center justify-between gap-2">
                     <div>
@@ -1763,6 +1824,26 @@ GİZLİ ZAR SONUCU (Oyuncuya söyleme): ${hiddenRoll.outcome} (Toplam:${hiddenRo
             `).join('');
         }
 
+        function travelToLocation(locId) {
+            if (gameState.activeTask) return showToast('Önce mevcut aktif işini bitirmelisin!', 'warn');
+            const loc = gameState.locations.find(l => l.id === locId);
+            if (!loc) return;
+            if (gameState.player.location === loc.ad) return showToast(`Zaten ${loc.ad} konumundasın.`, 'info');
+
+            const mins = Math.max(1, loc.sureDk || 5);
+            const now = Date.now();
+            gameState.activeTask = {
+                type: 'travel',
+                title: `Yolculuk: ${loc.ad}`,
+                startedAt: now,
+                endAt: now + mins * 60 * 1000,
+                payload: loc
+            };
+            scheduleNtfy('Yolculuk Tamamlandı', `${loc.ad} konumuna ulaştın!`, mins * 60);
+            showToast(`${loc.ad} için yola çıktın (${mins} dk).`, 'info');
+            saveGame(); renderAll();
+        }
+
         function renderMap() {
             const svg = document.getElementById('island-map-svg');
             let lines = '', nodes = '';
@@ -1772,10 +1853,11 @@ GİZLİ ZAR SONUCU (Oyuncuya söyleme): ${hiddenRoll.outcome} (Toplam:${hiddenRo
                 if (i > 0) {
                     lines += `<line x1="${base.x}" y1="${base.y}" x2="${loc.x}" y2="${loc.y}" stroke="#263445" stroke-width="2" stroke-dasharray="4 4"/>`;
                 }
-                const fill = loc.tur === 'us' ? '#d97706' : '#0d9488';
+                const isHere = gameState.player.location === loc.ad;
+                const fill = isHere ? '#f59e0b' : (loc.tur === 'us' ? '#d97706' : '#0d9488');
                 nodes += `
-                    <g class="cursor-pointer" onclick="showToast('${loc.ad} (${loc.sureDk} dk)', 'info')">
-                        <circle cx="${loc.x}" cy="${loc.y}" r="10" fill="${fill}" stroke="#e2e8f0" stroke-width="2"/>
+                    <g class="cursor-pointer" onclick="travelToLocation('${loc.id}')">
+                        <circle cx="${loc.x}" cy="${loc.y}" r="${isHere ? 12 : 10}" fill="${fill}" stroke="#e2e8f0" stroke-width="2"/>
                         <text x="${loc.x}" y="${loc.y + 24}" text-anchor="middle" fill="#cbd5e1" font-size="11" font-weight="600">${loc.ad}</text>
                     </g>
                 `;
@@ -1794,14 +1876,20 @@ GİZLİ ZAR SONUCU (Oyuncuya söyleme): ${hiddenRoll.outcome} (Toplam:${hiddenRo
 
             svg.innerHTML = lines + nodes;
 
-            document.getElementById('locations-list').innerHTML = gameState.locations.map(l => `
-                <div class="bg-card border border-borderDark rounded-xl p-2.5 flex justify-between items-center text-xs">
+            document.getElementById('locations-list').innerHTML = gameState.locations.map(l => {
+                const isHere = gameState.player.location === l.ad;
+                return `
+                <div class="bg-card border ${isHere ? 'border-amber-500/60' : 'border-borderDark'} rounded-xl p-2.5 flex justify-between items-center text-xs gap-2">
                     <div>
                         <div class="font-semibold text-slate-100">${l.ad}</div>
                         <div class="text-[11px] text-slate-400">${l.sureDk === 0 ? 'Merkez' : `${l.sureDk} dk mesafe`}</div>
                     </div>
-                </div>
-            `).join('');
+                    ${isHere
+                        ? '<span class="px-2 py-1 rounded-lg bg-amber-950/60 text-amber-300 text-[11px] font-semibold">Buradasın</span>'
+                        : `<button onclick="travelToLocation('${l.id}')" class="px-3 py-1 rounded-lg bg-teal-700 hover:bg-teal-600 text-white text-[11px] font-semibold shrink-0">Git</button>`
+                    }
+                </div>`;
+            }).join('');
 
             const expEl = document.getElementById('expedition-log-list');
             expEl.innerHTML = gameState.expeditionLogs.length === 0
