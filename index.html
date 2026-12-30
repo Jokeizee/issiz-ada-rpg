@@ -1612,10 +1612,28 @@ GİZLİ ZAR SONUCU (Oyuncuya söyleme): ${hiddenRoll.outcome} (Toplam:${hiddenRo
             lucide.createIcons();
         }
 
+        let lastRenderedStorySig = '';
+
         function renderStory() {
             const log = document.getElementById('story-log');
-            log.innerHTML = '';
-            gameState.story.forEach(entry => {
+            const story = gameState.story;
+            const currentSig = story.length > 0
+                ? `${story.length}_${story[0].text.slice(0, 20)}_${story[story.length - 1].text.slice(0, 20)}`
+                : '0';
+
+            // Hikayede değişiklik yoksa sohbete hiç dokunma
+            if (currentSig === lastRenderedStorySig) return;
+
+            // Sıfırlama veya başka bir kayıt yükleme olduysa temizle
+            const firstKey = story.length > 0 ? story[0].text.slice(0, 20) : '';
+            if (log.children.length > story.length || log.dataset.firstMsg !== firstKey) {
+                log.innerHTML = '';
+                log.dataset.firstMsg = firstKey;
+            }
+
+            // Sadece yeni eklenen mesajları sona ekle
+            for (let i = log.children.length; i < story.length; i++) {
+                const entry = story[i];
                 const div = document.createElement('div');
                 div.className = 'animate-fade';
                 if (entry.role === 'player') {
@@ -1625,7 +1643,9 @@ GİZLİ ZAR SONUCU (Oyuncuya söyleme): ${hiddenRoll.outcome} (Toplam:${hiddenRo
                     div.innerHTML = `<div class="bg-card/80 border border-borderDark rounded-2xl rounded-tl-sm p-3.5 sm:p-4 text-sm text-slate-200 leading-relaxed">${ps}</div>`;
                 }
                 log.appendChild(div);
-            });
+            }
+
+            lastRenderedStorySig = currentSig;
             log.scrollTop = log.scrollHeight;
         }
 
