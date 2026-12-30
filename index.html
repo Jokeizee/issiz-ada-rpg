@@ -877,8 +877,12 @@
                 const remaining = [];
                 for (const pt of gameState.passiveTasks) {
                     if (now >= pt.endAt) {
-                        if (pt.rewardItem) addItemToBackpack(pt.rewardItem);
-                        showToast(`Arka plan işi bitti: ${pt.title}`, 'success');
+                        let msg = `Arka plan işi bitti: ${pt.title}`;
+                        if (pt.rewardItem) {
+                            addItemToBackpack(pt.rewardItem);
+                            msg = `Hasat tamamlandı: +${pt.rewardItem.adet || 1}x ${pt.rewardItem.ad}`;
+                        }
+                        showToast(msg, 'success');
                         changed = true;
                     } else {
                         remaining.push(pt);
@@ -912,17 +916,23 @@
                 addItemToBackpack(item);
                 gainProfXp('uretim', 18);
                 gainMainXp(15);
-                showToast(`Üretim tamamlandı: ${item.ad}`, 'success');
+                showToast(`Üretim bitti: +1x ${item.ad} (+15 XP, +18 Üretim XP)`, 'success');
             } else if (task.type === 'gather') {
                 const prof = task.payload.prof;
+                const profName = gameState.professions[prof]?.ad || prof;
                 gainProfXp(prof, 15);
                 gainMainXp(12);
                 const rewardMap = {
                     odunculuk: { ad: 'Kuru Odun', tur: 'kaynak', nadirlik: 'siradan', seviye: 1, adet: 2, aciklama: 'Ormandan toplanan sağlam odun.' },
                     balikcilik: { ad: 'Taze Balık', tur: 'tuketilebilir', nadirlik: 'siradan', seviye: 1, adet: 1, etki: { hunger: 30, hp: 5 }, aciklama: 'Kıyıdan tutulan taze balık.' }
                 };
-                if (rewardMap[prof]) addItemToBackpack(rewardMap[prof]);
-                showToast(`${task.title} tamamlandı!`, 'success');
+                const reward = rewardMap[prof];
+                if (reward) {
+                    addItemToBackpack(reward);
+                    showToast(`${task.title} bitti: +${reward.adet}x ${reward.ad} (+12 XP, +15 ${profName} XP)`, 'success');
+                } else {
+                    showToast(`${task.title} bitti! (+12 XP, +15 ${profName} XP)`, 'success');
+                }
             } else if (task.type === 'corpse_run') {
                 if (gameState.droppedBag) {
                     gameState.droppedBag.items.forEach(i => addItemToBackpack(i));
@@ -959,7 +969,7 @@
                     rewardItem: { ad: 'Hasat Edilmiş Yumru', tur: 'tuketilebilir', nadirlik: 'siradan', seviye: 1, adet: 2, etki: { hunger: 25 }, aciklama: 'Besleyici ada yumrusu.' }
                 });
                 gainProfXp('tarim', 10);
-                showToast('Ekin ekildi! Arka planda büyürken başka işler yapabilirsin.', 'success');
+                showToast('Ekin ekildi! (+10 Tarım XP) Arka planda büyürken başka işler yapabilirsin.', 'success');
                 saveGame(); renderAll();
                 return;
             }
