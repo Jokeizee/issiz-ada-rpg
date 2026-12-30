@@ -813,6 +813,21 @@
             const now = Date.now();
             let changed = false;
 
+            // 0. Gerçek Zamanlı Enerji Yenilenmesi (Her 1 dakikada +1 Enerji)
+            if (gameState.player.energy < gameState.player.maxEnergy) {
+                if (!gameState.lastEnergyTick) gameState.lastEnergyTick = now;
+                const elapsedMins = Math.floor((now - gameState.lastEnergyTick) / 60000);
+                if (elapsedMins >= 1) {
+                    gameState.player.energy = Math.min(gameState.player.maxEnergy, gameState.player.energy + elapsedMins);
+                    gameState.lastEnergyTick = (gameState.player.energy >= gameState.player.maxEnergy)
+                        ? now
+                        : gameState.lastEnergyTick + (elapsedMins * 60000);
+                    changed = true;
+                }
+            } else {
+                gameState.lastEnergyTick = now;
+            }
+
             // 1. Kayıp Çanta 24 Saat Kontrolü (Yola çıkıldıysa donar)
             if (gameState.droppedBag && !gameState.droppedBag.frozen) {
                 if (now - gameState.droppedBag.droppedAt >= 24 * 60 * 60 * 1000) {
