@@ -63,11 +63,9 @@
 
         @keyframes toastSlide {
             0% { opacity: 0; transform: translateY(-10px); }
-            12% { opacity: 1; transform: translateY(0); }
-            88% { opacity: 1; transform: translateY(0); }
-            100% { opacity: 0; transform: translateY(-10px); }
+            100% { opacity: 1; transform: translateY(0); }
         }
-        .animate-toast { animation: toastSlide 3.2s ease-out forwards; }
+        .animate-toast { animation: toastSlide 0.25s ease-out forwards; }
     </style>
 </head>
 <body class="h-screen w-screen flex flex-col bg-abyss text-slate-200 overflow-hidden select-none sm:select-auto">
@@ -706,10 +704,21 @@
                 error: 'bg-red-950/95 border-red-600 text-red-200'
             };
             const el = document.createElement('div');
-            el.className = `px-3.5 py-2 rounded-xl border shadow-xl text-xs font-medium animate-toast ${colors[type] || colors.info}`;
-            el.textContent = msg;
+            el.className = `pointer-events-auto cursor-pointer px-3.5 py-2 rounded-xl border shadow-xl text-xs font-medium animate-toast flex items-center justify-between gap-3 max-w-xs ${colors[type] || colors.info}`;
+            el.title = 'Kapatmak için dokun';
+
+            const textSpan = document.createElement('span');
+            textSpan.textContent = msg;
+
+            const closeSpan = document.createElement('span');
+            closeSpan.className = 'opacity-60 hover:opacity-100 font-bold shrink-0';
+            closeSpan.textContent = '✕';
+
+            el.appendChild(textSpan);
+            el.appendChild(closeSpan);
+            el.onclick = () => el.remove();
+
             document.getElementById('toast-container').appendChild(el);
-            setTimeout(() => el.remove(), 3300);
         }
 
         async function scheduleNtfy(title, message, delaySeconds) {
